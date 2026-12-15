@@ -20,10 +20,10 @@ mod parser;
 mod plugin;
 mod prompt;
 mod shell;
-mod zip;
 
 use editor::Input;
 use shell::{Flow, Shell, R};
+use squash::version;
 use std::time::Instant;
 
 const USAGE: &str = "\
@@ -42,15 +42,6 @@ options:
   --version     print version and exit
   --help        print this help
 ";
-
-/// The version of this build: the release it was built for (`0.1.1`, `dev7`;
-/// the release workflow sets SQUASH_RELEASE), else the version of the crate.
-pub fn version() -> &'static str {
-    match option_env!("SQUASH_RELEASE") {
-        Some(v) if !v.is_empty() => v.strip_prefix('v').unwrap_or(v),
-        _ => env!("CARGO_PKG_VERSION"),
-    }
-}
 
 /// Run exit handlers and terminate.
 fn finish(sh: &mut Shell, r: R) -> ! {
