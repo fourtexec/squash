@@ -97,7 +97,7 @@ macro_rules! err {
 /// Print an error message prefixed with the shell name.
 #[macro_export]
 macro_rules! sherr {
-    ($($a:tt)*) => {{ $crate::sys::write_fd(2, format!("nash: {}\n", format!($($a)*)).as_bytes()); }};
+    ($($a:tt)*) => {{ $crate::sys::write_fd(2, format!("squash: {}\n", format!($($a)*)).as_bytes()); }};
 }
 
 /// Create a pipe. Returns `(read_fd, write_fd)`.

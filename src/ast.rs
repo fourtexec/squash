@@ -1,4 +1,4 @@
-//! Abstract syntax tree for the nash language.
+//! Abstract syntax tree for the squash language.
 
 use crate::arith::CompiledArith;
 use std::cell::RefCell;

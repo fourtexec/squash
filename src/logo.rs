@@ -1,6 +1,5 @@
-//! Terminal logo for `nash`, generated directly from `assets/nash-logo-text.jpg`
-//! and rendered on interactive startup and via `nash --logo` (including from
-//! `~/.bashrc` when configured by `nashed install`).
+//! Squash branding for startup and `squash --logo`, with terminal-native
+//! image protocols, ANSI color blocks, and a plain-text fallback.
 
 use crate::shell::Shell;
 use crate::sys;
@@ -8,7 +7,11 @@ use std::fmt::Write as _;
 
 #[allow(dead_code)]
 mod asset {
-    include!(concat!(env!("OUT_DIR"), "/logo_asset.rs"));
+    pub const GRID_W: usize = 64;
+    pub const GRID_H: usize = 18;
+    pub const PIXELS: &[u8; GRID_W * GRID_H * 4] =
+        include_bytes!("../assets/squash-terminal.rgba");
+    pub const PNG: &[u8] = include_bytes!("../assets/squash-terminal.png");
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -313,25 +316,9 @@ fn format_version_label(version: &str) -> String {
 fn render_ascii(version: &str, color: bool) -> String {
     let ver = format_version_label(version);
     if color {
-        format!(
-            "\n\
-             \x1b[1;36m  |\\   |  \x1b[1;97m               _     \x1b[0m\n\
-             \x1b[1;36m  | \\  \\  \x1b[1;97m _ __   __ _ ___| |__  \x1b[0m\n\
-             \x1b[1;32m  |  \\  > \x1b[1;97m| '_ \\ / _` / __| '_ \\ \x1b[0m\n\
-             \x1b[1;32m  |   \\/  \x1b[1;97m| | | | (_| \\__ \\ | | |\x1b[0m\n\
-             \x1b[1;36m  |       \x1b[1;97m|_| |_|\\__,_|___/_| |_| \x1b[1;36m___  \x1b[90m{}\x1b[0m\n\n",
-            ver
-        )
+        format!("\n  \x1b[1;35m[\x1b[1;33m>_\x1b[1;35m]\x1b[1;97m  squash\x1b[0m  \x1b[90m{ver}\x1b[0m\n\n")
     } else {
-        format!(
-            "\n\
-             \x20\x20|\\   |                 _     \n\
-             \x20\x20| \\  \\   _ __   __ _ ___| |__  \n\
-             \x20\x20|  \\  > | '_ \\ / _` / __| '_ \\ \n\
-             \x20\x20|   \\/  | | | | (_| \\__ \\ | | |\n\
-             \x20\x20|       |_| |_|\\__,_|___/_| |_| ___  {}\n\n",
-            ver
-        )
+        format!("\n  [>_]  squash  {ver}\n\n")
     }
 }
 
@@ -403,7 +390,7 @@ fn render_iterm2_png(version: &str, max_cols: usize) -> String {
     let mut out = String::with_capacity(b64.len() + 192);
     let _ = write!(
         out,
-        "\n  \x1b]1337;File=name=bmFzaC1sb2dvLXRleHQucG5n;size={};width={};preserveAspectRatio=1;inline=1:{}\x07\n",
+        "\n  \x1b]1337;File=name=c3F1YXNoLXdvcmRtYXJrLnBuZw==;size={};width={};preserveAspectRatio=1;inline=1:{}\x07\n",
         asset::PNG.len(),
         cols,
         b64
@@ -417,7 +404,7 @@ fn render_iterm2_png(version: &str, max_cols: usize) -> String {
     out
 }
 
-/// Render the `nash` logo banner from `assets/nash-logo-text.jpg`.
+/// Render the Squash wordmark as terminal blocks or ASCII.
 /// Uses Unicode half-block pixel art on UTF-8 locales and a clean ASCII
 /// fallback otherwise, with optional ANSI truecolor styling.
 #[allow(dead_code)]
@@ -453,6 +440,10 @@ fn render_for_terminal(
         return render_ascii(version, color);
     }
 
+    if cols < 32 {
+        return render_ascii(version, color);
+    }
+
     let force_blocks = logo_mode
         .map(|m| m.eq_ignore_ascii_case("blocks"))
         .unwrap_or(false);
@@ -469,7 +460,7 @@ fn render_for_terminal(
     render_blocks(version, cols, color_mode)
 }
 
-/// Print the `nash` logo for `nash --logo` to stdout.
+/// Print the `squash` logo for `squash --logo` to stdout.
 pub fn print_cli(version: &str) {
     let color = std::env::var_os("NO_COLOR")
         .map(|v| v.is_empty())
@@ -477,7 +468,7 @@ pub fn print_cli(version: &str) {
     let utf8 = env_is_utf8();
     let is_tty = sys::isatty(1);
     let (cols, _) = sys::term_size();
-    let logo_mode = std::env::var("NASH_LOGO_MODE").ok();
+    let logo_mode = std::env::var("SQUASH_LOGO_MODE").ok();
     let term = std::env::var("TERM").ok();
     let term_program = std::env::var("TERM_PROGRAM").ok();
     let colorterm = std::env::var("COLORTERM").ok();
@@ -504,7 +495,7 @@ pub fn print_cli(version: &str) {
 }
 
 /// Print the startup logo for an interactive terminal session unless disabled
-/// via `NASH_NO_LOGO=1`, `NASH_LOGO=0`, or `TERM=dumb`.
+/// via `SQUASH_NO_LOGO=1`, `SQUASH_LOGO=0`, or `TERM=dumb`.
 pub fn print_startup(sh: &mut Shell) {
     if !sh.interactive || !sys::isatty(2) {
         return;
@@ -513,14 +504,14 @@ pub fn print_startup(sh: &mut Shell) {
     if term.as_deref() == Some("dumb") {
         return;
     }
-    if sh.get("NASH_NO_LOGO").as_deref() == Some("1") || sh.get("NASH_LOGO").as_deref() == Some("0")
+    if sh.get("SQUASH_NO_LOGO").as_deref() == Some("1") || sh.get("SQUASH_LOGO").as_deref() == Some("0")
     {
         return;
     }
     let color = sh.get("NO_COLOR").map(|v| v.is_empty()).unwrap_or(true);
     let utf8 = shell_is_utf8(sh);
     let (cols, _) = sys::term_size();
-    let logo_mode = sh.get("NASH_LOGO_MODE");
+    let logo_mode = sh.get("SQUASH_LOGO_MODE");
     let term_program = sh.get("TERM_PROGRAM");
     let colorterm = sh.get("COLORTERM");
     let lc_terminal = sh.get("LC_TERMINAL");
@@ -573,36 +564,36 @@ mod tests {
     }
 
     #[test]
-    fn embedded_asset_decodes_cleanly_from_jpg() {
+    fn embedded_squash_assets_have_expected_pixels() {
         assert_eq!(asset::GRID_W, 64);
         assert_eq!(asset::GRID_H, 18);
         assert_eq!(asset::PIXELS.len(), asset::GRID_W * asset::GRID_H * 4);
-        // Valid PNG signature + IHDR dimensions 256x72
+        // Valid PNG signature + IHDR dimensions 384x83
         assert_eq!(&asset::PNG[..8], b"\x89PNG\r\n\x1a\n");
         assert_eq!(&asset::PNG[12..16], b"IHDR");
         let w = u32::from_be_bytes([asset::PNG[16], asset::PNG[17], asset::PNG[18], asset::PNG[19]]);
         let h = u32::from_be_bytes([asset::PNG[20], asset::PNG[21], asset::PNG[22], asset::PNG[23]]);
-        assert_eq!((w, h), (256, 72));
+        assert_eq!((w, h), (384, 83));
 
-        // Verify logo contains bright white wordmark pixels, cyan/green N mark pixels, and transparent background
+        // Verify logo contains bright white wordmark pixels, violet and amber mark pixels, and transparent background
         let mut white = 0usize;
-        let mut cyan_green = 0usize;
+        let mut violet = 0usize;
+        let mut amber = 0usize;
         let mut transparent = 0usize;
         for px in asset::PIXELS.chunks_exact(4) {
             if px[3] == 0 {
                 transparent += 1;
             } else if px[0] > 200 && px[1] > 200 && px[2] > 200 {
                 white += 1;
-            } else if px[1] > 140 && px[0] < 100 {
-                cyan_green += 1;
+            } else if px[2] > 200 && px[2] > px[0] && px[2] > px[1] {
+                violet += 1;
+            } else if px[0] > 225 && px[1] > 120 && px[2] < 165 {
+                amber += 1;
             }
         }
         assert!(white > 80, "expected white wordmark pixels, got {}", white);
-        assert!(
-            cyan_green > 80,
-            "expected cyan/emerald N mark pixels, got {}",
-            cyan_green
-        );
+        assert!(violet > 20, "expected violet pixels, got {}", violet);
+        assert!(amber > 20, "expected amber pixels, got {}", amber);
         assert!(
             transparent > 200,
             "expected transparent background pixels, got {}",
@@ -623,12 +614,12 @@ mod tests {
         assert!(u_plain.contains('▀') || u_plain.contains('█'));
 
         let a_col = render("1.0.1", false, true);
-        assert!(a_col.contains("\x1b[1;36m"));
+        assert!(a_col.contains("\x1b[1;35m"));
         assert!(a_col.contains("v1.0.1"));
 
         let a_plain = render("1.0.1", false, false);
         assert!(!a_plain.contains('\x1b'));
-        assert!(a_plain.contains("___"));
+        assert!(a_plain.contains("[>_]  squash"));
         assert!(a_plain.contains("v1.0.1"));
 
         let dev_blocks = render("dev43", true, false);

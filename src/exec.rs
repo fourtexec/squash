@@ -84,7 +84,7 @@ impl Shell {
                     }
                 }
                 Err(e) => {
-                    if self.interactive && name == "nash" {
+                    if self.interactive && name == "squash" {
                         sherr!("{}", e.msg);
                     } else {
                         sherr!("{}: line {}: {}", name, e.line, e.msg);
@@ -1243,7 +1243,7 @@ impl Shell {
         let dir = self.get("TMPDIR").unwrap_or_else(|| "/tmp".into());
         for n in 0..100 {
             let rand = self.next_random();
-            let path = format!("{}/nash-heredoc-{}-{:016x}-{}", dir, sys::getpid(), rand, n);
+            let path = format!("{}/squash-heredoc-{}-{:016x}-{}", dir, sys::getpid(), rand, n);
             let fd = sys::open(&path, libc::O_RDWR | libc::O_CREAT | libc::O_EXCL, 0o600);
             if fd >= 0 {
                 sys::write_fd(fd, s.as_bytes());
@@ -1487,7 +1487,7 @@ impl Shell {
             self.xtrace(&line);
         }
         if !sc.assigns.is_empty() && sc.assigns.iter().any(|a| a.append) && !argv.is_empty() {
-            sherr!("nash: append assignment not allowed as environment prefix");
+            sherr!("squash: append assignment not allowed as environment prefix");
             return Ok(2);
         }
         self.dispatch(argv, &sc.assigns, &sc.redirs, direct, false)
@@ -1688,8 +1688,8 @@ impl Shell {
                 }
                 if e == libc::ENOEXEC {
                     let cme = to_cstring(&self.self_exe);
-                    let cnash = to_cstring("nash");
-                    let sargs = [cnash.as_ptr(), cpath.as_ptr(), std::ptr::null()];
+                    let csquash = to_cstring("squash");
+                    let sargs = [csquash.as_ptr(), cpath.as_ptr(), std::ptr::null()];
                     let envp = self.cached_envp();
                     if let Ok(pid) = sys::posix_spawn(&cme, &sargs, envp, &reset_buf[..reset_len], None) {
                         return self.wait_single(pid);
@@ -1711,7 +1711,7 @@ impl Shell {
     fn run_external(&mut self, argv: Vec<String>, assigns: &[Assign], redirs: &[Redir], direct: bool) -> R {
         let env = self.assign_env(assigns)?;
         let name = &argv[0];
-        // nash: `..`, `...` and directory names act as cd
+        // squash: `..`, `...` and directory names act as cd
         if self.opts.autocd && argv.len() == 1 && redirs.is_empty() && !direct {
             if name.len() >= 2 && name.chars().all(|c| c == '.') {
                 let target = vec![".."; name.len() - 1].join("/");
@@ -1789,7 +1789,7 @@ impl Shell {
                     if e == libc::ENOEXEC {
                         let cme = to_cstring(&self.self_exe);
                         let mut sargs: Vec<CString> = Vec::with_capacity(argv.len() + 1);
-                        sargs.push(to_cstring("nash"));
+                        sargs.push(to_cstring("squash"));
                         sargs.push(cpath.clone());
                         sargs.extend(argv[1..].iter().map(|a| to_cstring(a)));
                         let mut p: Vec<*const libc::c_char> = sargs.iter().map(|a| a.as_ptr()).collect();
@@ -1925,9 +1925,9 @@ impl Shell {
         }
         let e = sys::errno();
         if e == sys::ENOEXEC {
-            // a script without a #! line: run it with nash itself
+            // a script without a #! line: run it with squash itself
             let me = c(&self.self_exe);
-            let mut sargs: Vec<CString> = vec![c("nash"), c(path)];
+            let mut sargs: Vec<CString> = vec![c("squash"), c(path)];
             sargs.extend(argv[1..].iter().map(|a| c(a)));
             let mut p: Vec<*const libc::c_char> = sargs.iter().map(|a| a.as_ptr()).collect();
             p.push(std::ptr::null());

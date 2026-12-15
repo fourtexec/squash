@@ -1,4 +1,4 @@
-# Example ~/.nashrc
+# Example ~/.squashrc
 
 alias ll='ls -lah'
 alias gs='git status'
@@ -28,6 +28,6 @@ chpwd() { ls; }
 # Simple word completion for your own commands.
 complete -W "start stop restart status" service-ctl
 
-# Manage .nap plugins via `nashed plugin install <file.nap>`.
-# Set NASH_NO_PLUGINS=1 to disable plugin auto-loading for interactive sessions.
+# Place trusted .nap archives in the Squash plugins directory (see README).
+# Set SQUASH_NO_PLUGINS=1 to disable plugin auto-loading for interactive sessions.
 

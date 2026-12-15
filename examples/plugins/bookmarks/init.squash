@@ -1,4 +1,4 @@
-# bookmarks - example nash plugin (.nap)
+# bookmarks - example squash plugin (.nap)
 #
 # Commands:
 #   mark [name]     save the current directory as a bookmark (defaults to folder name)
@@ -6,7 +6,7 @@
 #   marks           list all saved bookmarks (alias: bm)
 #   unmark <name>   delete a saved bookmark
 
-source "$NASH_PLUGIN_DIR/lib/store.nash"
+source "$SQUASH_PLUGIN_DIR/lib/store.squash"
 
 fn mark(name="") {
     if [ -z "$name" ]; then
@@ -17,7 +17,7 @@ fn mark(name="") {
         return 1
     fi
     _bm_save "$name" "$PWD"
-    NASH_BOOKMARK_ACTIVE="$name"
+    SQUASH_BOOKMARK_ACTIVE="$name"
     echo "marked $name -> $PWD"
 }
 
@@ -54,8 +54,8 @@ marks() {
 
 fn unmark(name) {
     if _bm_delete "$name"; then
-        if [ "${NASH_BOOKMARK_ACTIVE:-}" = "$name" ]; then
-            unset NASH_BOOKMARK_ACTIVE
+        if [ "${SQUASH_BOOKMARK_ACTIVE:-}" = "$name" ]; then
+            unset SQUASH_BOOKMARK_ACTIVE
         fi
         echo "removed bookmark: $name"
     else
@@ -67,9 +67,9 @@ fn unmark(name) {
 _bm_on_chpwd() {
     local active
     if active=$(_bm_find_by_dir "$PWD"); then
-        NASH_BOOKMARK_ACTIVE="$active"
+        SQUASH_BOOKMARK_ACTIVE="$active"
     else
-        unset NASH_BOOKMARK_ACTIVE
+        unset SQUASH_BOOKMARK_ACTIVE
     fi
 }
 

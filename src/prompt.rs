@@ -601,7 +601,7 @@ impl PathCache {
     }
 }
 
-/// The built-in prompt, written with nash's segment escapes. Keeping the
+/// The built-in prompt, written with squash's segment escapes. Keeping the
 /// default in `PS1` form means it can be customized the same way as in other
 /// shells: `$PS1` is visible, editable and recompiled only when it changes.
 pub const DEFAULT_PS1: &str = "\\U\\C\\G\\J\\M\\Q\\Z";
@@ -749,7 +749,7 @@ impl PromptPlan {
                     flush(&mut segs, &mut lit);
                     segs.push(Seg::History);
                 }
-                's' => lit.push_str("nash"),
+                's' => lit.push_str("squash"),
                 'v' | 'V' => lit.push_str(env!("CARGO_PKG_VERSION")),
                 'g' => {
                     flush(&mut segs, &mut lit);
@@ -1049,7 +1049,7 @@ fn render_plan(sh: &mut Shell, plan: &PromptPlan, out: &mut String, paths: &mut 
     }
 }
 
-/// Expand bash-style prompt escapes plus nash's segment escapes.
+/// Expand bash-style prompt escapes plus squash's segment escapes.
 pub fn expand_prompt(sh: &mut Shell, ps: &str) -> String {
     let plan = PromptPlan::compile(ps);
     let mut out = String::with_capacity(ps.len() + 16);
@@ -1058,7 +1058,7 @@ pub fn expand_prompt(sh: &mut Shell, ps: &str) -> String {
 }
 
 /// Install the built-in prompt as a normal, non-exported `PS1` variable.
-/// Called once for interactive shells, before `~/.nashrc` is sourced.
+/// Called once for interactive shells, before `~/.squashrc` is sourced.
 pub fn install_default_ps1(sh: &mut Shell) {
     if sh.get("PS1").is_none() {
         let _ = sh.set_str("PS1", DEFAULT_PS1);
@@ -1152,7 +1152,7 @@ mod tests {
     fn dynamic_values_are_not_expanded() {
         let mut sh = Shell::new();
         let _ = sh.set_str("HOME", "/home/test");
-        let dir = std::env::temp_dir().join(format!("nash-$-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("squash-$-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let _ = sh.set_str("PWD", dir.to_string_lossy().into_owned());
         let s = expand_prompt(&mut sh, "\\w $HOME");
@@ -1209,7 +1209,7 @@ mod tests {
 
     #[test]
     fn git_init_after_negative_cache() {
-        let base = std::env::temp_dir().join(format!("nash-git-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("squash-git-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let cwd = base.to_str().unwrap().to_string();

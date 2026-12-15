@@ -19,7 +19,7 @@ fn scripts() {
         let out = Command::new("sh")
             .arg("-c")
             .arg(format!("exec \"$0\" {} 2>&1", name))
-            .arg(env!("CARGO_BIN_EXE_nash"))
+            .arg(env!("CARGO_BIN_EXE_squash"))
             .current_dir(&dir)
             .output()
             .unwrap();
@@ -35,10 +35,10 @@ fn scripts() {
 
 #[test]
 fn dash_c_and_exit_status() {
-    let run = |src: &str| Command::new(env!("CARGO_BIN_EXE_nash")).args(["-c", src]).output().unwrap();
+    let run = |src: &str| Command::new(env!("CARGO_BIN_EXE_squash")).args(["-c", src]).output().unwrap();
     let o = run("echo $1-$2; exit 3");
     assert_eq!(o.status.code(), Some(3));
-    let o = Command::new(env!("CARGO_BIN_EXE_nash")).args(["-c", "echo $0 $1", "name", "arg"]).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_squash")).args(["-c", "echo $0 $1", "name", "arg"]).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&o.stdout), "name arg\n");
     let o = run("if then");
     assert_eq!(o.status.code(), Some(2));
@@ -49,7 +49,7 @@ fn dash_c_and_exit_status() {
 
 #[test]
 fn security_hardening() {
-    let bin = env!("CARGO_BIN_EXE_nash");
+    let bin = env!("CARGO_BIN_EXE_squash");
     let run = |src: &str| Command::new(bin).args(["-c", src]).output().unwrap();
 
     // 1. string builtin bounds / underflow checks (no panic)
@@ -108,7 +108,7 @@ fn security_hardening() {
 
 #[test]
 fn optimization_correctness() {
-    let bin = env!("CARGO_BIN_EXE_nash");
+    let bin = env!("CARGO_BIN_EXE_squash");
     let run = |src: &str| Command::new(bin).args(["--norc", "-c", src]).output().unwrap();
     let stdout = |o: &std::process::Output| String::from_utf8_lossy(&o.stdout).into_owned();
 
@@ -190,7 +190,7 @@ fn optimization_correctness() {
     let o = run(&format!("\"{}\"; echo $?; \"{}\"; echo $?", true_bin, false_bin));
     assert_eq!(stdout(&o), "0\n1\n");
 
-    let o = run("/nonexistent_nash_bin_12345 2>/dev/null; echo $?");
+    let o = run("/nonexistent_squash_bin_12345 2>/dev/null; echo $?");
     assert_eq!(stdout(&o), "127\n");
 
     let o = run(&format!("\"{}\" 2>/dev/null; echo $?", std::env::temp_dir().display()));
@@ -203,7 +203,7 @@ fn optimization_correctness() {
     assert_eq!(stdout(&o), "external_ok\n");
 
     // 5. ENOEXEC script (executable file without #! shebang)
-    let tmp = std::env::temp_dir().join(format!("nash_enoexec_{}.sh", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("squash_enoexec_{}.sh", std::process::id()));
     std::fs::write(&tmp, "echo enoexec_ok\n").unwrap();
     #[cfg(unix)]
     {
@@ -218,13 +218,13 @@ fn optimization_correctness() {
 
 #[test]
 fn native_jit_vs_interpreter_parity() {
-    let bin = env!("CARGO_BIN_EXE_nash");
+    let bin = env!("CARGO_BIN_EXE_squash");
     let run_mode = |src: &str, no_jit: bool| {
         let mut cmd = Command::new(bin);
         if no_jit {
-            cmd.env("NASH_NO_JIT", "1");
+            cmd.env("SQUASH_NO_JIT", "1");
         } else {
-            cmd.env_remove("NASH_NO_JIT");
+            cmd.env_remove("SQUASH_NO_JIT");
         }
         cmd.args(["--norc", "-c", src]).output().unwrap()
     };

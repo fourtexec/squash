@@ -1,8 +1,8 @@
-//! Runtime loader for `.nap` plugin archives in `nash`.
+//! Runtime loader for `.nap` plugin archives in `squash`.
 //!
-//! Plugin installation and management are handled by `nashed plugin ...`.
-//! At interactive startup, `nash` auto-loads enabled `*.nap` archives from
-//! `$NASH_PLUGINS_DIR` (default: `~/.local/share/nash/plugins`).
+//! Install trusted archives by copying them to the plugin directory.
+//! At interactive startup, `squash` auto-loads enabled `*.nap` archives from
+//! `$SQUASH_PLUGINS_DIR` (default: `~/.local/share/squash/plugins`).
 
 use crate::shell::{fx_map, Flow, FxHashMap, PluginRollback, Shell, Val};
 use crate::zip::{self, ZipArchive};
@@ -14,7 +14,7 @@ pub struct PluginManifest {
     pub name: String,
     pub version: String,
     pub entry: String,
-    pub min_nash: Option<String>,
+    pub min_squash: Option<String>,
 }
 
 pub fn is_valid_plugin_name(name: &str) -> bool {
@@ -89,7 +89,8 @@ pub fn parse_manifest(text: &str, fallback_name: &str) -> Result<PluginManifest,
     let mut name: Option<String> = None;
     let mut version = String::from("0.0.0");
     let mut entry = String::new();
-    let mut min_nash: Option<String> = None;
+    let mut min_squash: Option<String> = None;
+    let mut legacy_min: Option<String> = None;
     let mut in_plugin_section = true;
     let mut skip_multiline_quote: Option<&str> = None;
     let mut skip_bracket_depth: usize = 0;
@@ -161,7 +162,7 @@ pub fn parse_manifest(text: &str, fallback_name: &str) -> Result<PluginManifest,
         };
         let key = k.trim();
         let v_trim = v.trim();
-        let known = matches!(key, "name" | "version" | "entry" | "main" | "min_nash");
+        let known = matches!(key, "name" | "version" | "entry" | "main" | "min_squash" | "min_nash");
         if !known {
             if let Some(rest) = v_trim.strip_prefix("\"\"\"") {
                 if !rest.contains("\"\"\"") {
@@ -231,15 +232,19 @@ pub fn parse_manifest(text: &str, fallback_name: &str) -> Result<PluginManifest,
                 }
                 entry = val;
             }
-            "min_nash" => {
+            "min_squash" | "min_nash" => {
                 if has_ctrl_or_tab(&val) {
                     return Err(format!(
-                        "plugin.toml:{}: min_nash contains invalid control characters",
+                        "plugin.toml:{}: min_squash contains invalid control characters",
                         idx + 1
                     ));
                 }
                 if !val.is_empty() {
-                    min_nash = Some(val);
+                    if key == "min_squash" {
+                        min_squash = Some(val);
+                    } else {
+                        legacy_min = Some(val);
+                    }
                 }
             }
             _ => {}
@@ -268,7 +273,7 @@ pub fn parse_manifest(text: &str, fallback_name: &str) -> Result<PluginManifest,
         name: resolved_name,
         version,
         entry,
-        min_nash,
+        min_squash: min_squash.or(legacy_min),
     })
 }
 
@@ -308,12 +313,12 @@ fn cmp_version_parts(a: &[u64], b: &[u64]) -> std::cmp::Ordering {
     std::cmp::Ordering::Equal
 }
 
-pub fn check_min_nash(current: &str, required: &str) -> Result<(), String> {
+pub fn check_min_squash(current: &str, required: &str) -> Result<(), String> {
     if current.starts_with("dev") {
         return Ok(());
     }
     let Some((req_parts, req_pre)) = parse_semver(required) else {
-        return Err(format!("invalid min_nash version `{}`", required));
+        return Err(format!("invalid min_squash version `{}`", required));
     };
     let Some((cur_parts, cur_pre)) = parse_semver(current) else {
         return Ok(());
@@ -321,7 +326,7 @@ pub fn check_min_nash(current: &str, required: &str) -> Result<(), String> {
     let ord = cmp_version_parts(&cur_parts, &req_parts).then_with(|| (!cur_pre).cmp(&!req_pre));
     if ord == std::cmp::Ordering::Less {
         return Err(format!(
-            "plugin requires nash >= {} (running {})",
+            "plugin requires squash >= {} (running {})",
             required, current
         ));
     }
@@ -351,8 +356,8 @@ fn inspect_nap(path: &Path) -> Result<(ZipArchive, PluginManifest), String> {
             parse_manifest(text, &fallback)?
         }
         None => {
-            if arch.get("init.nash").is_none() && arch.get("init.sh").is_none() {
-                return Err("not a valid .nap plugin (missing plugin.toml and init.nash)".into());
+            if ["init.squash", "init.nash", "init.sh"].iter().all(|name| arch.get(name).is_none()) {
+                return Err("not a valid .nap plugin (missing plugin.toml and init.squash)".into());
             }
             if !is_valid_plugin_name(&fallback) {
                 return Err(format!(
@@ -364,18 +369,16 @@ fn inspect_nap(path: &Path) -> Result<(ZipArchive, PluginManifest), String> {
                 name: fallback,
                 version: "0.0.0".into(),
                 entry: String::new(),
-                min_nash: None,
+                min_squash: None,
             }
         }
     };
 
     if manifest.entry.is_empty() {
-        if arch.get("init.nash").is_some() {
-            manifest.entry = "init.nash".into();
-        } else if arch.get("init.sh").is_some() {
-            manifest.entry = "init.sh".into();
+        if let Some(name) = ["init.squash", "init.nash", "init.sh"].into_iter().find(|name| arch.get(name).is_some()) {
+            manifest.entry = name.into();
         } else {
-            return Err("plugin archive is missing entry script `init.nash`".into());
+            return Err("plugin archive is missing entry script `init.squash`".into());
         }
     } else if arch.get(&manifest.entry).is_none() {
         return Err(format!(
@@ -484,7 +487,7 @@ fn read_plugin_index(cache_root: &Path) -> FxHashMap<String, IndexEntry> {
         ) else {
             continue;
         };
-        let min_nash = if min_raw.is_empty() {
+        let min_squash = if min_raw.is_empty() {
             None
         } else {
             Some(min_raw.to_string())
@@ -500,7 +503,7 @@ fn read_plugin_index(cache_root: &Path) -> FxHashMap<String, IndexEntry> {
                     name: name.to_string(),
                     version: version.to_string(),
                     entry: entry.to_string(),
-                    min_nash,
+                    min_squash,
                 },
             },
         );
@@ -522,11 +525,11 @@ fn write_plugin_index(cache_root: &Path, entries: &BTreeMap<String, IndexEntry>)
             || has_ctrl_or_tab(&e.manifest.name)
             || has_ctrl_or_tab(&e.manifest.version)
             || has_ctrl_or_tab(&e.manifest.entry)
-            || e.manifest.min_nash.as_deref().is_some_and(has_ctrl_or_tab)
+            || e.manifest.min_squash.as_deref().is_some_and(has_ctrl_or_tab)
         {
             continue;
         }
-        let min = e.manifest.min_nash.as_deref().unwrap_or("");
+        let min = e.manifest.min_squash.as_deref().unwrap_or("");
         body.push_str(&format!(
             "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             stem,
@@ -545,7 +548,7 @@ fn write_plugin_index(cache_root: &Path, entries: &BTreeMap<String, IndexEntry>)
 }
 
 fn format_stamp_file(stamp: &str, manifest: &PluginManifest) -> String {
-    let min = manifest.min_nash.as_deref().unwrap_or("");
+    let min = manifest.min_squash.as_deref().unwrap_or("");
     format!(
         "{}\nv2\t{}\t{}\t{}\t{}\n",
         stamp, manifest.name, manifest.version, manifest.entry, min
@@ -587,7 +590,7 @@ fn try_read_warm_cache(
     if !entry_path.is_file() {
         return None;
     }
-    let min_nash = if min_raw.is_empty() {
+    let min_squash = if min_raw.is_empty() {
         None
     } else {
         Some(min_raw.to_string())
@@ -597,7 +600,7 @@ fn try_read_warm_cache(
             name,
             version,
             entry,
-            min_nash,
+            min_squash,
         },
         runtime_dir,
         entry_path,
@@ -692,7 +695,7 @@ fn extract_archive(arch: &ZipArchive, dest: &Path, stamp_body: &str) -> Result<(
             Ok(())
         }
         Err(e) => {
-            // If another concurrent nash process already moved a complete cache into `dest`,
+            // If another concurrent squash process already moved a complete cache into `dest`,
             // accept it and clean up our staging directory.
             if dest.join(".nap_stamp").is_file() {
                 let _ = std::fs::remove_dir_all(&staging);
@@ -738,8 +741,8 @@ fn prepare_plugin_cold(
     // Warm-cache fast path: avoid reading or decompressing the .nap ZIP at all
     // when the archive metadata (path, size, mtime) matches the cached stamp.
     if let Some((manifest, runtime_dir, entry_path)) = try_read_warm_cache(cache_root, stem, &stamp) {
-        if let Some(ref req) = manifest.min_nash {
-            check_min_nash(current_ver, req)?;
+        if let Some(ref req) = manifest.min_squash {
+            check_min_squash(current_ver, req)?;
         }
         return Ok(PreparedPlugin {
             manifest,
@@ -751,8 +754,8 @@ fn prepare_plugin_cold(
     }
 
     let (arch, manifest) = inspect_nap(path)?;
-    if let Some(ref req) = manifest.min_nash {
-        check_min_nash(current_ver, req)?;
+    if let Some(ref req) = manifest.min_squash {
+        check_min_squash(current_ver, req)?;
     }
 
     let cache_key = if is_valid_plugin_name(stem) {
@@ -818,7 +821,7 @@ impl SavedVars {
 impl Shell {
     /// Directory where installed `.nap` plugin archives are stored.
     pub fn plugins_dir(&mut self) -> String {
-        if let Some(d) = self.get_cow("NASH_PLUGINS_DIR") {
+        if let Some(d) = self.get_cow("SQUASH_PLUGINS_DIR") {
             if !d.is_empty() {
                 return d.into_owned();
             }
@@ -857,7 +860,7 @@ impl Shell {
     /// back to parallel ZIP validation/extraction across worker threads, then all
     /// scripts are sourced sequentially in deterministic sorted order.
     pub fn autoload_plugins(&mut self) {
-        if self.get_cow("NASH_NO_PLUGINS").as_deref() == Some("1") {
+        if self.get_cow("SQUASH_NO_PLUGINS").as_deref() == Some("1") {
             return;
         }
         let dir = self.plugins_dir();
@@ -942,8 +945,8 @@ impl Shell {
                     && hit.mtime_sec == mtime_sec
                     && hit.mtime_nsec == mtime_nsec
                 {
-                    if let Some(ref req) = hit.manifest.min_nash {
-                        if let Err(e) = check_min_nash(current_ver, req) {
+                    if let Some(ref req) = hit.manifest.min_squash {
+                        if let Err(e) = check_min_squash(current_ver, req) {
                             prepared[slot] = Some(Err(e));
                             continue;
                         }
@@ -1152,6 +1155,11 @@ impl Shell {
         let saved_vars = SavedVars::push(
             self,
             &[
+                ("SQUASH_PLUGIN_NAME", manifest.name.clone()),
+                ("SQUASH_PLUGIN_VERSION", manifest.version.clone()),
+                ("SQUASH_PLUGIN_DIR", runtime_str.clone()),
+                ("SQUASH_PLUGIN_FILE", archive_abs.clone()),
+                // Existing .nap entrypoints may use the historical metadata names.
                 ("NASH_PLUGIN_NAME", manifest.name.clone()),
                 ("NASH_PLUGIN_VERSION", manifest.version.clone()),
                 ("NASH_PLUGIN_DIR", runtime_str),
@@ -1198,26 +1206,26 @@ mod tests {
 [plugin]
 name = \"bookmarks\"
 version = \"1.2.0\"
-entry = \"init.nash\"
-min_nash = \"1.0.0\"
+entry = \"init.squash\"
+min_squash = \"1.0.0\"
 ";
         let m = parse_manifest(text, "fallback").unwrap();
         assert_eq!(m.name, "bookmarks");
         assert_eq!(m.version, "1.2.0");
-        assert_eq!(m.entry, "init.nash");
-        assert_eq!(m.min_nash.as_deref(), Some("1.0.0"));
+        assert_eq!(m.entry, "init.squash");
+        assert_eq!(m.min_squash.as_deref(), Some("1.0.0"));
 
         assert!(parse_manifest("name = \"../evil\"\n", "x").is_err());
-        assert!(parse_manifest("entry = \"../init.nash\"\n", "ok").is_err());
+        assert!(parse_manifest("entry = \"../init.squash\"\n", "ok").is_err());
         assert!(parse_manifest("name = \"good-plugin_1.0\"\n", "x").is_ok());
     }
 
     #[test]
-    fn min_nash_semver_checks() {
-        assert!(check_min_nash("1.0.1", "1.0.0").is_ok());
-        assert!(check_min_nash("1.0.1", "1.0.1").is_ok());
-        assert!(check_min_nash("1.0.1", "1.1.0").is_err());
-        assert!(check_min_nash("1.0.1", "2.0.0").is_err());
-        assert!(check_min_nash("dev12", "9.9.9").is_ok());
+    fn min_squash_semver_checks() {
+        assert!(check_min_squash("1.0.1", "1.0.0").is_ok());
+        assert!(check_min_squash("1.0.1", "1.0.1").is_ok());
+        assert!(check_min_squash("1.0.1", "1.1.0").is_err());
+        assert!(check_min_squash("1.0.1", "2.0.0").is_err());
+        assert!(check_min_squash("dev12", "9.9.9").is_ok());
     }
 }

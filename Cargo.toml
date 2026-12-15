@@ -1,12 +1,8 @@
-[workspace]
-members = [".", "nashed"]
-default-members = [".", "nashed"]
-
 [package]
-name = "nash"
+name = "squash"
 version = "1.0.1"
 edition = "2021"
-description = "nash - a modern sh-compatible shell with the best of bash and zsh, plus its own ideas"
+description = "squash - a modern sh-compatible shell with the best of bash and zsh, plus its own ideas"
 license = "MIT"
 readme = "README.md"
 

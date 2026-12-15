@@ -1,12 +1,12 @@
 # Storage helpers for the bookmarks example plugin.
 
 _bm_db_file() {
-    local file="${NASH_BOOKMARKS_FILE:-}"
+    local file="${SQUASH_BOOKMARKS_FILE:-}"
     if [ -z "$file" ]; then
-        local base="${NASH_DATA_DIR:-}"
+        local base="${SQUASH_DATA_DIR:-}"
         if [ -z "$base" ]; then
             local xdg="${XDG_DATA_HOME:-$HOME/.local/share}"
-            base="$xdg/nash"
+            base="$xdg/squash"
         fi
         file="$base/bookmarks"
     fi

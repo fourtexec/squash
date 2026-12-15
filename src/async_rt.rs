@@ -1,4 +1,4 @@
-//! Zero-dependency evented asynchronous worker runtime for `nash`.
+//! Zero-dependency evented asynchronous worker runtime for `squash`.
 //!
 //! Uses a non-blocking OS wakeup pipe (`O_NONBLOCK | O_CLOEXEC`) so background
 //! tasks (async `$PATH` indexing, async Git prompt resolution, and async
@@ -192,7 +192,7 @@ impl AsyncRuntime {
         let task = Arc::new(Mutex::new(Some(f)));
         let task2 = Arc::clone(&task);
         let s2 = Arc::clone(&shared);
-        match thread::Builder::new().name("nash-async".into()).spawn(move || {
+        match thread::Builder::new().name("squash-async".into()).spawn(move || {
             let _guard = WorkerGuard(Arc::clone(&s2));
             if let Some(func) = task2.lock().ok().and_then(|mut g| g.take()) {
                 func(s2);
@@ -431,7 +431,7 @@ mod tests {
             .unwrap_or_else(|| "/bin:/usr/bin".to_string());
         rt.request_path_scan(scan_path.clone());
 
-        let tmp = std::env::temp_dir().join(format!("nash_async_hist_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("squash_async_hist_{}", std::process::id()));
         let _ = std::fs::remove_file(&tmp);
         rt.enqueue_history_append(tmp.to_string_lossy().into_owned(), "1\t0\t0\t/\techo hi\n".into());
         rt.enqueue_history_append(tmp.to_string_lossy().into_owned(), "2\t0\t0\t/\techo bye\n".into());
