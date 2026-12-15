@@ -338,7 +338,7 @@ pub struct Shell {
     pub env_dirty: bool,
     /// Evented asynchronous worker runtime (PATH pre-warm, async Git prompt, async history).
     pub async_rt: crate::async_rt::AsyncRuntime,
-    /// Set when `NASH_NO_JIT=1` is present in the environment.
+    /// Set when `SQUASH_NO_JIT=1` is present in the environment.
     pub jit_disabled: bool,
     /// Stack of active saved redirection frames `(target_fd, saved_fd)` so inner
     /// redirections can relocate colliding saved descriptors before touching FDs >= 10.
@@ -359,11 +359,11 @@ impl Shell {
                 global.insert(k.to_string(), Var { val: Val::Str(v.to_string()), exported: true, readonly: false });
             }
         }
-        let jit_disabled = matches!(global.get("NASH_NO_JIT").map(|v| &v.val), Some(Val::Str(s)) if s == "1");
+        let jit_disabled = matches!(global.get("SQUASH_NO_JIT").map(|v| &v.val), Some(Val::Str(s)) if s == "1");
         let mut sh = Shell {
             scopes: vec![global],
             pos_params: Vec::new(),
-            arg0: "nash".into(),
+            arg0: "squash".into(),
             funcs: fx_map(),
             aliases: Rc::new(HashMap::new()),
             last_status: 0,
@@ -397,12 +397,12 @@ impl Shell {
             last_duration_ms: 0,
             cur_text: String::new(),
             path_cmds: None,
-            self_exe: std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| "nash".into()),
+            self_exe: std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| "squash".into()),
             rng: 0,
             in_trap: false,
             term_modes: None,
             getopts_off: 0,
-            script_name: "nash".into(),
+            script_name: "squash".into(),
             func_names: Vec::new(),
             tty: 0,
             procsubst_fds: Vec::new(),
@@ -452,7 +452,7 @@ impl Shell {
         let _ = sh.set_str("SHLVL", lvl.to_string());
         sh.export_var("SHLVL");
         let _ = sh.set_str("PPID", sys::getppid().to_string());
-        let _ = sh.set_str("NASH_VERSION", crate::version());
+        let _ = sh.set_str("SQUASH_VERSION", crate::version());
         let _ = sh.set_str("OPTIND", "1");
         if sh.get("PS2").is_none() {
             let _ = sh.set_str("PS2", "… ");

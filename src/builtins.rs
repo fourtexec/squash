@@ -455,12 +455,12 @@ pub fn fmt_duration(ms: u64) -> String {
 }
 
 const HELP: &str = "\
-nash - a modern sh-compatible shell
+squash - a modern sh-compatible shell
 
 Everything you know from sh/bash works: pipelines, redirections, functions,
 arrays, [[ ]], (( )), ${var//pat/rep}, brace expansion, here-docs, job control.
 
-nash additions:
+squash additions:
   fn name(a, b=default, ...rest) { ... }   functions with named parameters
   try { cmds; } catch { echo $ERROR; }     structured error handling
   defer cmd args...                        run a command when the function exits
@@ -1135,7 +1135,7 @@ impl Shell {
                 Ok(1)
             }
             "abbr" => {
-                // fish-style abbreviations, mapped onto nash aliases.
+                // fish-style abbreviations, mapped onto squash aliases.
                 let mut erase = false;
                 let mut i = 0;
                 while i < args.len() && args[i].starts_with('-') {
@@ -2596,11 +2596,11 @@ impl Shell {
     // ---------- z: frecency directory jumping ----------
 
     pub fn data_dir(&mut self) -> String {
-        let dir = match self.get("NASH_DATA_DIR") {
+        let dir = match self.get("SQUASH_DATA_DIR") {
             Some(d) => d,
             None => match self.get("XDG_DATA_HOME") {
-                Some(x) if !x.is_empty() => format!("{}/nash", x),
-                _ => format!("{}/.local/share/nash", self.home()),
+                Some(x) if !x.is_empty() => format!("{}/squash", x),
+                _ => format!("{}/.local/share/squash", self.home()),
             },
         };
         let _ = std::fs::create_dir_all(&dir);

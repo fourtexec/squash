@@ -14,7 +14,7 @@ const GROUPS: &[(&str, &str)] = &[
     ("36", "mp3 flac wav ogg opus m4a aac wma mid"),
     ("33", "md txt pdf doc docx odt rtf tex epub rst org xls xlsx ods csv ppt pptx"),
     ("92", "rs c h cc cpp hpp go py rb js ts jsx tsx java kt swift cs php lua pl hs ml ex erl zig nim scala sql r jl dart vue"),
-    ("32", "sh bash zsh nash fish awk sed ps1 bat"),
+    ("32", "sh bash zsh squash fish awk sed ps1 bat"),
     ("93", "json toml yaml yml ini conf cfg xml html htm css scss lock env plist"),
     ("90", "bak tmp swp swo log old orig pyc o a so class cache"),
 ];

@@ -1,23 +1,25 @@
-# bookmarks (example nash plugin)
+# bookmarks (example squash plugin)
 
-An example `.nap` plugin for `nash` that adds named directory bookmarks, tab
+An example `.nap` plugin for `squash` that adds named directory bookmarks, tab
 completion, an alias, and a `chpwd_functions` hook.
 
 ## Contents
 
-- `plugin.toml` — plugin metadata (`name`, `version`, `description`, `entry`, `min_nash`)
-- `init.nash` — entrypoint sourced automatically when an interactive `nash` session starts
-- `lib/store.nash` — helper library sourced via `$NASH_PLUGIN_DIR/lib/store.nash`
+- `plugin.toml` — plugin metadata (`name`, `version`, `description`, `entry`, `min_squash`)
+- `init.squash` — entrypoint sourced automatically when an interactive `squash` session starts
+- `lib/store.squash` — helper library sourced via `$SQUASH_PLUGIN_DIR/lib/store.squash`
 
 ## Install and use
 
-Install the packaged archive with `nashed`:
+Copy the packaged archive into your trusted Squash plugins folder:
 
 ```sh
-nashed plugin install examples/plugins/bookmarks.nap
+plugins="${XDG_DATA_HOME:-$HOME/.local/share}/squash/plugins"
+mkdir -p "$plugins"
+cp examples/plugins/bookmarks.nap "$plugins/"
 ```
 
-Start a new interactive `nash` session and use the commands:
+Start a new interactive `squash` session and use the commands:
 
 ```sh
 cd /tmp
@@ -25,30 +27,14 @@ mark tmpdir
 cd /
 marks          # or: bm
 jump tmpdir
-echo "$NASH_BOOKMARK_ACTIVE"
+echo "$SQUASH_BOOKMARK_ACTIVE"
 unmark tmpdir
 ```
 
-Manage the plugin with `nashed`:
-
-```sh
-nashed plugin list
-nashed plugin info bookmarks
-nashed plugin disable bookmarks
-nashed plugin enable bookmarks
-nashed plugin remove bookmarks
-```
+Disable it by renaming it to `bookmarks.nap.disabled`. Remove the archive to
+uninstall it.
 
 ## Repackaging as `.nap`
-
-A `.nap` file is a regular ZIP archive renamed to `.nap`. You can build it with
-`nashed`:
-
-```sh
-nashed plugin pack examples/plugins/bookmarks examples/plugins/bookmarks.nap
-```
-
-Or with standard `zip`:
 
 ```sh
 (cd examples/plugins/bookmarks && zip -r ../bookmarks.nap .)

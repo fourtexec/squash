@@ -1,103 +1,52 @@
 <p align="center">
-  <img src="assets/nash-logo-text.jpg" alt="nash wordmark logo" width="480" />
+  <img src="assets/squash-wordmark.svg" alt="Squash" width="480" />
 </p>
 
-# nash
+# Squash
 
-<img src="assets/nash-logo.jpg" alt="nash 1:1 logo" width="96" align="right" />
+<img src="assets/squash-logo.svg" alt="Squash logo" width="96" align="right" />
 
-Install `nashed` (the package manager for `nash`) via Cargo, then install `nash`:
-```sh
-cargo install nashed
-nashed install
-```
-
-Install the latest development build or a specific version:
-```sh
-nashed install dev
-nashed install 1.0.1
-```
-
-**nash** is a modern descendant of `sh`, written in Rust. It runs your existing
-sh/bash scripts, takes the best interactive ideas from zsh, and adds a few of
-its own.
+**Squash** is a modern descendant of `sh`, written in Rust. It runs shell
+scripts, borrows interactive ideas from zsh, and adds tools of its own.
 
 ```
-~/code/nash (main) ❯ fn greet(name, greeting=Hello) { echo "$greeting, $name!"; }
-~/code/nash (main) ❯ greet world
+~/code/squash (main) ❯ fn greet(name, greeting=Hello) { echo "$greeting, $name!"; }
+~/code/squash (main) ❯ greet world
 Hello, world!
-~/code/nash (main) ❯ gti status
-nash: gti: command not found (did you mean `git'?)
+~/code/squash (main) ❯ gti status
+squash: gti: command not found (did you mean `git'?)
 ```
 
-## Build
+## Build and run
 
-```bash
-cargo build --release --workspace
+From this checkout, with a Rust toolchain installed:
+
+```sh
+cargo build --release --locked
+./target/release/squash --version
+./target/release/squash
+cargo test --locked
 ```
 
-```bash
-./target/release/nash
-./target/release/nashed --help
-```
+To install the binary for your current user, run `cargo install --path . --locked`
+from this checkout. This does not change your login shell or edit shell startup files.
+Rebuilding and reinstalling from a newer checkout updates the binary.
 
-Run the tests with `cargo test --workspace`.
+GitHub Actions builds `squash-<os>-<cpu>` artifacts alongside `SHA256SUMS`.
+Pushes to the main branch generate development prereleases; version tags
+generate stable releases. Build from source if no matching Squash release
+has been published yet.
 
-## Managing nash with nashed
+## Migrating from Nash
 
-All installation, version switching, updates, and uninstallation are handled by
-`nashed` (located in `nashed/` and publishable to crates.io via `cargo publish -p nashed`).
-
-```bash
-# Install latest stable nash (sets up binary, ~/.bashrc logo hook, /etc/shells, chsh)
-nashed install
-
-# Install latest dev build or an exact version
-nashed install dev
-nashed install 1.0.1
-nashed install dev7
-
-# Install a plugin package from github.com/fourtexec/nash-packages
-nashed install bookmarks
-nashed install bookmarks@dev
-
-# Install a local nash binary or .nap archive
-nashed install ./target/release/nash
-nashed install ./bookmarks.nap
-```
-
-Options for `nashed install`:
-- `--prefix DIR` installs into `DIR/bin`
-- `--no-chsh` skips `/etc/shells` and `chsh`
-- `--no-logo` skips the `~/.bashrc` startup logo hook
-- `--force` reinstalls even if already installed
-
-### Updating and uninstalling
-
-```bash
-nashed update             # update nash to the newest stable release
-nashed update dev         # update nash to the newest development build
-nashed update 1.0.1       # switch nash to a specific release
-nashed update --check     # check whether an update is available (exit 1 if so)
-nashed update self        # update nashed itself
-nashed list               # list releases available for this platform
-nashed uninstall          # remove nash, managed rc blocks, and /etc/shells entry
-nashed plugin install f.nap # install a .nap plugin archive
-nashed plugin list        # list installed .nap plugins
-nashed plugin pack dir    # package a plugin directory into a .nap archive
-```
-
-Releases are built by `.github/workflows/release.yml`: every push to `main` is a
-development build tagged `dev1`, `dev2`, ... (marked as a pre-release), and
-pushing a tag `v1.2.3` publishes the stable release `1.2.3`. Every release
-carries platform binaries for both `nash` (`nash-<os>-<cpu>`) and `nashed`
-(`nashed-<os>-<cpu>`) alongside `SHA256SUMS`.
-
-The same workflow then updates the nash page of
-[fourtexec.site](https://fourtexec.site) with the newest releases and changes.
-That step needs the `SITE_TOKEN` secret (a fine-grained token with "Contents:
-read and write" on `fourtexec/fourtexec.github.io`); without it the site notices
-the release by itself within half an hour.
+Squash does not change existing Nash installations or read their configuration
+automatically. Copy and review `~/.nashrc` as `~/.squashrc`, rename shell settings
+from `NASH_*` to `SQUASH_*`, and change any explicit `nash` invocations and
+shebangs. To migrate history, copy it from the old application-data directory
+(`~/.local/share/nash/history` by default) to the corresponding Squash location.
+Copy only trusted plugin archives; leave their old cache behind. If you previously
+set Nash as your login shell, verify your Squash installation before changing it.
+The former installer is not part of Squash.
 
 ## What you get
 
@@ -130,7 +79,7 @@ command substitution, arithmetic, field splitting, globbing, `trap`, `getopts`,
 - Up/Down search history by the prefix you have already typed
 - Aliases work in scripts too; `setopt` / `unsetopt`
 
-### nash's own
+### Squash’s own
 
 | Feature | Example |
 | --- | --- |
@@ -145,7 +94,7 @@ command substitution, arithmetic, field splitting, globbing, `trap`, `getopts`,
 | Batteries-included editor | syntax highlighting, autosuggestions, git-aware prompt |
 | Picks up where you left off | a new session starts in the directory the previous one was in |
 | File-type colours out of the box | `ls`, `la`, `ll`, `grep`, `diff` and the completion menu |
-| `.nap` plugin system | managed with `nashed plugin`, auto-loaded by `nash` |
+| `.nap` plugin system | installed as ZIP archives, auto-loaded by `squash` |
 
 **Named parameters.** Arguments are bound to local variables and checked:
 
@@ -153,7 +102,7 @@ command substitution, arithmetic, field splitting, globbing, `trap`, `getopts`,
 fn backup(src, dest=/var/backups, ...flags) {
     rsync -a "${flags[@]}" "$src" "$dest"
 }
-backup            # nash: backup: missing argument `src'
+backup            # squash: backup: missing argument `src'
                   # usage: backup <src> [dest] [flags...]
 ```
 
@@ -178,14 +127,14 @@ distinguishes directories, symlinks, executables, archives, images, video,
 audio, documents, source code, scripts, config files and temporary files.
 `ls`, `la`, `ll`, `lla`, `l`, `dir`, `grep`, `diff` and `tree` are aliased to
 their colour-enabled forms, and the Tab completion menu uses the same colours.
-All of this happens before `~/.nashrc` is read, so you can override it there
+All of this happens before `~/.squashrc` is read, so you can override it there
 (`export LS_COLORS=…`, `unalias ls`); your own `LS_COLORS` is always respected,
 and setting `NO_COLOR` turns the feature off.
 
-**Session directory.** nash remembers the directory you were last in and
+**Session directory.** squash remembers the directory you were last in and
 starts the next interactive session there. This only happens when the shell
 starts in your home directory, so a terminal deliberately opened in a project
-folder stays there. Put `NASH_RESTORE_DIR=0` in `~/.nashrc` to turn it off.
+folder stays there. Put `SQUASH_RESTORE_DIR=0` in `~/.squashrc` to turn it off.
 
 **History with context.** Every entry records the directory, time, duration
 and exit status. Autosuggestions prefer commands you ran in the *current*
@@ -202,22 +151,23 @@ right-hand side. The prompt is compiled once and recompiled only when the
 string changes; git lookups are cached per directory, so it stays cheap even in
 deep trees. `unset PS1` restores the default; `PS1=''` gives an empty prompt.
 
-**Plugins (`.nap`).** A nash plugin is a standard ZIP archive renamed to `.nap`
-containing a `plugin.toml` manifest and an `init.nash` entrypoint (plus any
-helper scripts or assets, accessible via `$NASH_PLUGIN_DIR`). Plugins are
-managed with `nashed plugin` and stored in `~/.local/share/nash/plugins/`
-(`$NASH_PLUGINS_DIR` overrides). Interactive `nash` sessions auto-load enabled
-`.nap` archives at startup (pass `--no-plugins` or set `NASH_NO_PLUGINS=1` to
-skip).
+**Plugins (`.nap`).** A Squash plugin is a regular ZIP archive named `.nap`.
+Use a `plugin.toml` manifest with an `entry` (typically `init.squash`) and an
+optional `min_squash` version. At startup, interactive sessions load trusted
+`.nap` files from the Squash data directory’s `plugins/` folder
+(`SQUASH_PLUGINS_DIR` overrides it). Use `--no-plugins` or
+`SQUASH_NO_PLUGINS=1` to skip loading. The loader supports legacy `init.nash`
+and `min_nash` names and exposes the old `NASH_PLUGIN_*` metadata aliases
+while loading a plugin.
+
+Example (default data path when `SQUASH_DATA_DIR` and `SQUASH_PLUGINS_DIR` are unset):
 
 ```sh
-nashed plugin install examples/plugins/bookmarks.nap   # install a .nap plugin
-nashed plugin list                                     # show installed plugins
-nashed plugin info bookmarks                           # inspect metadata and files
-nashed plugin disable bookmarks                        # disable auto-loading
-nashed plugin enable bookmarks                         # re-enable auto-loading
-nashed plugin remove bookmarks                         # uninstall and clear cache
-nashed plugin new myplug && nashed plugin pack myplug  # scaffold and pack a .nap
+plugins="${XDG_DATA_HOME:-$HOME/.local/share}/squash/plugins"
+mkdir -p "$plugins"
+cp examples/plugins/bookmarks.nap "$plugins/"
+# Start a new interactive squash session to load it.
+# Rename bookmarks.nap to bookmarks.nap.disabled to skip it at next startup.
 ```
 
 See `examples/plugins/bookmarks/` for a complete example plugin with helper
@@ -250,14 +200,17 @@ on to child processes.
 
 ## Files
 
+The data paths below use `$SQUASH_DATA_DIR` when set, or
+`$XDG_DATA_HOME/squash` when `XDG_DATA_HOME` points to a directory.
+
 | Path | Purpose |
 | --- | --- |
-| `~/.nashrc` | read by interactive shells (see `examples/nashrc`) |
-| `~/.profile` | read by login shells (`nash -l`) |
-| `~/.local/share/nash/history` | history (`$NASH_HISTFILE` overrides) |
-| `~/.local/share/nash/z` | directory database for `z` |
-| `~/.local/share/nash/last_dir` | directory of the previous session |
-| `~/.local/share/nash/plugins` | installed `.nap` plugin archives (`$NASH_PLUGINS_DIR` overrides) |
+| `~/.squashrc` | read by interactive shells (see `examples/squashrc`) |
+| `~/.profile` | read by login shells (`squash -l`) |
+| `~/.local/share/squash/history` | history (`$SQUASH_HISTFILE` overrides) |
+| `~/.local/share/squash/z` | directory database for `z` |
+| `~/.local/share/squash/last_dir` | directory of the previous session |
+| `~/.local/share/squash/plugins` | installed `.nap` plugin archives (`$SQUASH_PLUGINS_DIR` overrides) |
 
 ## Differences from bash worth knowing
 

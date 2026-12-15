@@ -1,4 +1,4 @@
-//! Recursive-descent parser for the nash language (POSIX sh + bash/zsh/nash extensions).
+//! Recursive-descent parser for the squash language (POSIX sh + bash/zsh/squash extensions).
 //!
 //! The parser works directly on UTF-8 slices and parses one complete command at
 //! a time, so aliases defined by one command affect the parsing of the next one.

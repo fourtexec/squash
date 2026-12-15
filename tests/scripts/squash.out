@@ -1,13 +1,13 @@
 Hello, World! (0 extra)
 Hi, Bob! (2 extra)
-nash: greet: missing argument `name'
+squash: greet: missing argument `name'
 usage: greet <name> [greeting] [rest...]
 status=2
-nash: two: too many arguments (expected at most 2, got 3)
+squash: two: too many arguments (expected at most 2, got 3)
 before
 caught 1
 ok=0
-nash: division by 0
+squash: division by 0
 arith caught
 inner failed with 4
 f=7

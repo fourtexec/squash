@@ -1,7 +1,4 @@
-//! End-to-end tests for nash's runtime `.nap` plugin loader.
-//!
-//! Plugin management (`install`, `remove`, `list`, `pack`, `new`, `enable`,
-//! `disable`, `info`) lives in `nashed plugin`.
+//! End-to-end tests for squash's runtime `.nap` plugin loader.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -12,7 +9,7 @@ static COUNTER: AtomicUsize = AtomicUsize::new(0);
 fn temp_dir(label: &str) -> PathBuf {
     let id = COUNTER.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
-        "nash_plugin_runtime_{}_{}_{}",
+        "squash_plugin_runtime_{}_{}_{}",
         label,
         std::process::id(),
         id
@@ -22,11 +19,11 @@ fn temp_dir(label: &str) -> PathBuf {
     dir
 }
 
-fn run_nash(data_dir: &Path, extra_args: &[&str], script: &str) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_nash"));
-    cmd.env("NASH_DATA_DIR", data_dir);
+fn run_squash(data_dir: &Path, extra_args: &[&str], script: &str) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_squash"));
+    cmd.env("SQUASH_DATA_DIR", data_dir);
     cmd.env("HOME", data_dir);
-    cmd.env("NASH_RESTORE_DIR", "0");
+    cmd.env("SQUASH_RESTORE_DIR", "0");
     cmd.args(extra_args);
     cmd.args(["-c", script]);
     cmd.output().unwrap()
@@ -41,9 +38,9 @@ fn stderr(o: &Output) -> String {
 }
 
 #[test]
-fn plugin_builtin_removed_from_nash() {
+fn plugin_builtin_removed_from_squash() {
     let tmp = temp_dir("no_builtin");
-    let o = run_nash(&tmp, &["--norc"], "builtin plugin 2>&1");
+    let o = run_squash(&tmp, &["--norc"], "builtin plugin 2>&1");
     assert_eq!(o.status.code(), Some(1));
     assert!(
         stdout(&o).contains("not a shell builtin"),
@@ -72,20 +69,20 @@ fn example_bookmarks_plugin_autoload_and_runtime() {
         r#"
 cd '{proj}'
 mark proj
-echo "active1=$NASH_BOOKMARK_ACTIVE"
+echo "active1=$SQUASH_BOOKMARK_ACTIVE"
 cd '{tmp}'
-echo "active2=${{NASH_BOOKMARK_ACTIVE:-none}}"
+echo "active2=${{SQUASH_BOOKMARK_ACTIVE:-none}}"
 bm
 jump proj
 echo "pwd=$PWD"
-echo "active3=$NASH_BOOKMARK_ACTIVE"
+echo "active3=$SQUASH_BOOKMARK_ACTIVE"
 unmark proj
-echo "active4=${{NASH_BOOKMARK_ACTIVE:-none}}"
+echo "active4=${{SQUASH_BOOKMARK_ACTIVE:-none}}"
 "#,
         proj = proj_dir.display(),
         tmp = tmp.display()
     );
-    let o = run_nash(&tmp, &["-i"], &script);
+    let o = run_squash(&tmp, &["-i"], &script);
     assert_eq!(o.status.code(), Some(0), "stderr: {}", stderr(&o));
     let out = stdout(&o);
     assert!(out.contains("active1=proj"), "out: {}", out);
@@ -96,7 +93,7 @@ echo "active4=${{NASH_BOOKMARK_ACTIVE:-none}}"
     assert!(out.contains("active4=none"), "out: {}", out);
 
     // --no-plugins and --norc skip auto-loading.
-    let o = run_nash(
+    let o = run_squash(
         &tmp,
         &["-i", "--no-plugins"],
         "type mark >/dev/null 2>&1 && echo yes || echo skipped",
@@ -104,7 +101,7 @@ echo "active4=${{NASH_BOOKMARK_ACTIVE:-none}}"
     assert_eq!(o.status.code(), Some(0));
     assert_eq!(stdout(&o).trim(), "skipped");
 
-    let o = run_nash(
+    let o = run_squash(
         &tmp,
         &["-i", "--norc"],
         "type mark >/dev/null 2>&1 && echo yes || echo skipped",
@@ -118,7 +115,7 @@ echo "active4=${{NASH_BOOKMARK_ACTIVE:-none}}"
         plugins_dir.join("bookmarks.nap.disabled"),
     )
     .unwrap();
-    let o = run_nash(
+    let o = run_squash(
         &tmp,
         &["-i"],
         "type mark >/dev/null 2>&1 && echo yes || echo disabled_ok",
@@ -142,35 +139,35 @@ d = sys.argv[1]
 
 # 1. Deflated archive with single top-level wrapper folder
 with zipfile.ZipFile(os.path.join(d, "wrapped.nap"), "w", compression=zipfile.ZIP_DEFLATED) as z:
-    z.writestr("wrapped-plug/plugin.toml", 'name = "wrapped"\nversion = "2.1.0"\nentry = "init.nash"\n')
+    z.writestr("wrapped-plug/plugin.toml", 'name = "wrapped"\nversion = "2.1.0"\nentry = "init.squash"\n')
     big_comment = "# " + ("deflate-lz77-repeat-pattern-" * 80) + "\n"
-    z.writestr("wrapped-plug/init.nash", big_comment + 'fn wrapped_hi(x=ok) { echo "wrapped:$x"; }\n')
+    z.writestr("wrapped-plug/init.squash", big_comment + 'fn wrapped_hi(x=ok) { echo "wrapped:$x"; }\n')
 
 # 2. Traversal archive
 with zipfile.ZipFile(os.path.join(d, "evil_traversal.nap"), "w", compression=zipfile.ZIP_STORED) as z:
-    z.writestr("../escape.nash", "echo pwned\n")
+    z.writestr("../escape.squash", "echo pwned\n")
 
 # 3. Symlink archive
 with zipfile.ZipFile(os.path.join(d, "evil_symlink.nap"), "w", compression=zipfile.ZIP_STORED) as z:
-    info = zipfile.ZipInfo("init.nash")
+    info = zipfile.ZipInfo("init.squash")
     info.create_system = 3
     info.external_attr = (0o120777 << 16)
     z.writestr(info, "/etc/passwd")
 
-# 4. Incompatible min_nash archive
+# 4. Incompatible min_squash archive
 with zipfile.ZipFile(os.path.join(d, "future.nap"), "w", compression=zipfile.ZIP_DEFLATED) as z:
-    z.writestr("plugin.toml", 'name = "future"\nversion = "1.0.0"\nmin_nash = "99.0.0"\n')
-    z.writestr("init.nash", "echo hi\n")
+    z.writestr("plugin.toml", 'name = "future"\nversion = "1.0.0"\nmin_squash = "99.0.0"\n')
+    z.writestr("init.squash", "echo hi\n")
 
-# 5. Failing init.nash rollback test
+# 5. Failing init.squash rollback test
 with zipfile.ZipFile(os.path.join(d, "broken.nap"), "w", compression=zipfile.ZIP_DEFLATED) as z:
     z.writestr("plugin.toml", 'name = "broken"\nversion = "1.0.0"\n')
-    z.writestr("init.nash", "fn leaked_fn() { echo bad; }\nalias leaked_al='echo bad'\nreturn 1\n")
+    z.writestr("init.squash", "fn leaked_fn() { echo bad; }\nalias leaked_al='echo bad'\nreturn 1\n")
 
 # 6. Corrupted CRC archive
 with zipfile.ZipFile(os.path.join(d, "corrupt_crc.nap"), "w", compression=zipfile.ZIP_STORED) as z:
     z.writestr("plugin.toml", 'name = "corrupt"\nversion = "1.0.0"\n')
-    z.writestr("init.nash", "echo ok\n")
+    z.writestr("init.squash", "echo ok\n")
 bad_crc = bytearray(open(os.path.join(d, "corrupt_crc.nap"), "rb").read())
 idx = bad_crc.index(b"echo ok")
 bad_crc[idx] ^= 0x01
@@ -189,8 +186,8 @@ open(os.path.join(d, "corrupt_lfh.nap"), "wb").write(bad_lfh)
     assert!(py_out.status.success(), "python3 failed: {}", stderr(&py_out));
 
     // All bad plugins are rejected with warnings, while the valid Deflated+wrapped plugin loads cleanly
-    // and failing init.nash rolls back its functions and aliases.
-    let o = run_nash(
+    // and failing init.squash rolls back its functions and aliases.
+    let o = run_squash(
         &tmp,
         &["-i"],
         "wrapped_hi yes; type leaked_fn >/dev/null 2>&1 || echo fn_rolled_back; alias leaked_al >/dev/null 2>&1 || echo alias_rolled_back",
@@ -203,7 +200,7 @@ open(os.path.join(d, "corrupt_lfh.nap"), "wb").write(bad_lfh)
     assert!(out.contains("alias_rolled_back"), "out: {}", out);
     assert!(err.contains("escapes archive root"), "err: {}", err);
     assert!(err.contains("symlink"), "err: {}", err);
-    assert!(err.contains("requires nash >="), "err: {}", err);
+    assert!(err.contains("requires squash >="), "err: {}", err);
     assert!(err.contains("CRC-32 mismatch"), "err: {}", err);
     assert!(err.contains("local header name mismatch"), "err: {}", err);
 
@@ -225,10 +222,10 @@ for idx in range(6):
     name = f"p{idx:02d}"
     path = os.path.join(d, f"{name}.nap")
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as z:
-        z.writestr("plugin.toml", f'name = "{name}"\nversion = "1.{idx}.0"\nentry = "init.nash"\n')
+        z.writestr("plugin.toml", f'name = "{name}"\nversion = "1.{idx}.0"\nentry = "init.squash"\n')
         z.writestr(
-            "init.nash",
-            f'LOAD_ORDER+=" {name}"\nfn fn_{name}() {{ echo "{name}:$NASH_PLUGIN_VERSION"; }}\n',
+            "init.squash",
+            f'LOAD_ORDER+=" {name}"\nfn fn_{name}() {{ echo "{name}:$SQUASH_PLUGIN_VERSION"; }}\n',
         )
         for j in range(5):
             payload = (f"# {name} asset {j} " + ("abcdefgh01234567" * 256) + "\n")
@@ -242,7 +239,7 @@ for idx in range(6):
     assert!(py_out.status.success(), "python3 failed: {}", stderr(&py_out));
 
     // Cold startup: parallel extract + deterministic sorted sourcing.
-    let o1 = run_nash(&tmp, &["-i"], "echo \"ORDER:$LOAD_ORDER\"; fn_p00; fn_p05");
+    let o1 = run_squash(&tmp, &["-i"], "echo \"ORDER:$LOAD_ORDER\"; fn_p00; fn_p05");
     assert_eq!(o1.status.code(), Some(0), "stderr: {}", stderr(&o1));
     let out1 = stdout(&o1);
     assert!(out1.contains("ORDER: p00 p01 p02 p03 p04 p05"), "out1: {}", out1);
@@ -251,10 +248,10 @@ for idx in range(6):
 
     // Verify v2 warm-cache stamp was written for every plugin.
     let stamp = std::fs::read_to_string(plugins_dir.join(".cache/p03/.nap_stamp")).unwrap();
-    assert!(stamp.contains("\nv2\tp03\t1.3.0\tinit.nash\t"), "stamp: {}", stamp);
+    assert!(stamp.contains("\nv2\tp03\t1.3.0\tinit.squash\t"), "stamp: {}", stamp);
 
     // Warm startup: hits zero-decompression stamp fast path with identical deterministic order.
-    let o2 = run_nash(&tmp, &["-i"], "echo \"WARM:$LOAD_ORDER\"");
+    let o2 = run_squash(&tmp, &["-i"], "echo \"WARM:$LOAD_ORDER\"");
     assert_eq!(o2.status.code(), Some(0), "stderr: {}", stderr(&o2));
     assert!(
         stdout(&o2).contains("WARM: p00 p01 p02 p03 p04 p05"),
@@ -263,8 +260,8 @@ for idx in range(6):
     );
 
     // Self-healing: deleting an extracted entry while .nap_index exists transparently recovers.
-    std::fs::remove_file(plugins_dir.join(".cache/p02/init.nash")).unwrap();
-    let o3 = run_nash(&tmp, &["-i"], "echo \"HEAL:$LOAD_ORDER\"; fn_p02");
+    std::fs::remove_file(plugins_dir.join(".cache/p02/init.squash")).unwrap();
+    let o3 = run_squash(&tmp, &["-i"], "echo \"HEAL:$LOAD_ORDER\"; fn_p02");
     assert_eq!(o3.status.code(), Some(0), "stderr: {}", stderr(&o3));
     assert!(
         stdout(&o3).contains("HEAL: p00 p01 p02 p03 p04 p05"),
@@ -278,8 +275,8 @@ for idx in range(6):
 import zipfile, os, sys
 p = os.path.join(sys.argv[1], "p02.nap")
 with zipfile.ZipFile(p, "w", compression=zipfile.ZIP_DEFLATED) as z:
-    z.writestr("plugin.toml", 'name = "p02"\nversion = "9.9.9"\nentry = "init.nash"\n')
-    z.writestr("init.nash", 'LOAD_ORDER+=" p02v9"\nP02_VER="$NASH_PLUGIN_VERSION"\nfn fn_p02() { echo "p02:$P02_VER"; }\n')
+    z.writestr("plugin.toml", 'name = "p02"\nversion = "9.9.9"\nentry = "init.squash"\n')
+    z.writestr("init.squash", 'LOAD_ORDER+=" p02v9"\nP02_VER="$SQUASH_PLUGIN_VERSION"\nfn fn_p02() { echo "p02:$P02_VER"; }\n')
 "##;
     let upd_out = Command::new("python3")
         .args(["-c", py_upd])
@@ -287,7 +284,7 @@ with zipfile.ZipFile(p, "w", compression=zipfile.ZIP_DEFLATED) as z:
         .output()
         .unwrap();
     assert!(upd_out.status.success(), "python3 update failed");
-    let o4 = run_nash(&tmp, &["-i"], "echo \"UPD:$LOAD_ORDER\"; fn_p02");
+    let o4 = run_squash(&tmp, &["-i"], "echo \"UPD:$LOAD_ORDER\"; fn_p02");
     assert_eq!(o4.status.code(), Some(0), "stderr: {}", stderr(&o4));
     assert!(stdout(&o4).contains("UPD: p00 p01 p02v9 p03 p04 p05"), "out4: {}", stdout(&o4));
     assert!(stdout(&o4).contains("p02:9.9.9"), "out4: {}", stdout(&o4));
@@ -302,7 +299,7 @@ fn failing_plugin_rollback_restores_overwritten_definitions() {
     std::fs::create_dir_all(&plugins_dir).unwrap();
 
     std::fs::write(
-        tmp.join(".nashrc"),
+        tmp.join(".squashrc"),
         "fn keep_fn() { echo original; }\nalias keep_al='echo orig_alias'\ncomplete -W 'alpha beta' keep_cmd\n",
     )
     .unwrap();
@@ -313,7 +310,7 @@ p = os.path.join(sys.argv[1], "bad_overwrite.nap")
 with zipfile.ZipFile(p, "w", compression=zipfile.ZIP_DEFLATED) as z:
     z.writestr("plugin.toml", 'name = "bad_overwrite"\nversion = "1.0.0"\n')
     z.writestr(
-        "init.nash",
+        "init.squash",
         "fn keep_fn() { echo hijacked; }\nalias keep_al='echo hijacked'\ncomplete -W 'evil' keep_cmd\nfn extra_fn() { echo bad; }\nreturn 2\n",
     )
 "##;
@@ -324,7 +321,7 @@ with zipfile.ZipFile(p, "w", compression=zipfile.ZIP_DEFLATED) as z:
         .unwrap();
     assert!(py_out.status.success());
 
-    let o = run_nash(
+    let o = run_squash(
         &tmp,
         &["-i"],
         "keep_fn; alias keep_al; complete; type extra_fn >/dev/null 2>&1 || echo no_extra",
@@ -340,3 +337,31 @@ with zipfile.ZipFile(p, "w", compression=zipfile.ZIP_DEFLATED) as z:
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
+
+
+#[test]
+fn legacy_plugin_entry_and_metadata_remain_compatible() {
+    let tmp = temp_dir("legacy");
+    let plugins = tmp.join("plugins");
+    std::fs::create_dir_all(&plugins).unwrap();
+    let package = r#"
+import sys
+import zipfile
+from pathlib import Path
+d = Path(sys.argv[1])
+with zipfile.ZipFile(d / "legacy.nap", "w") as z:
+    z.writestr("plugin.toml", 'name = "legacy"\nversion = "1.0.0"\nmin_nash = "1.0.0"\n')
+    z.writestr("init.nash", 'echo "legacy:$NASH_PLUGIN_NAME:$SQUASH_PLUGIN_NAME"\n')
+with zipfile.ZipFile(d / "future.nap", "w") as z:
+    z.writestr("plugin.toml", 'name = "future"\nmin_nash = "99.0.0"\n')
+    z.writestr("init.nash", 'echo "unexpected"')
+"#;
+    let made = Command::new("python3").args(["-c", package]).arg(&plugins).output().unwrap();
+    assert!(made.status.success(), "{:?}", made.stderr);
+    let result = run_squash(&tmp, &["-i"], "echo ready");
+    assert!(result.status.success());
+    let out = String::from_utf8_lossy(&result.stdout);
+    let err = String::from_utf8_lossy(&result.stderr);
+    assert_eq!(out, "legacy:legacy:legacy\nready\n");
+    assert!(err.contains("plugin requires squash >= 99.0.0"), "err: {err}");
+}

@@ -1,4 +1,4 @@
-# features that are nash's own
+# features that are squash's own
 fn greet(name, greeting=Hello, ...rest) { echo "$greeting, $name! (${#rest[@]} extra)"; }
 greet World; greet Bob Hi x y
 greet 2>&1; echo "status=$?"
@@ -19,4 +19,4 @@ echo a/!(b) a/b/@(2|9).rs
 declare -A m=(k1 v1 k2 v2); echo "${!m[@]} ${m[k2]}"
 alias hi='echo hi-alias'
 hi there
-echo "${BASH_VERSION:-none} ${NASH_VERSION:+has-version}"
+echo "${BASH_VERSION:-none} ${SQUASH_VERSION:+has-version}"

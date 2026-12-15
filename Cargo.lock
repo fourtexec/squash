@@ -31,21 +31,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d26c52dbd32dccf2d10cac7725f8eae5296885fb5703b261f7d0a0739ec807ab"
 
 [[package]]
-name = "nash"
-version = "1.0.1"
-dependencies = [
- "libc",
- "rustix",
-]
-
-[[package]]
-name = "nashed"
-version = "1.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
 name = "rustix"
 version = "0.38.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -56,6 +41,14 @@ dependencies = [
  "libc",
  "linux-raw-sys",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "squash"
+version = "1.0.1"
+dependencies = [
+ "libc",
+ "rustix",
 ]
 
 [[package]]

@@ -490,7 +490,7 @@ impl ZipArchive {
     }
 }
 
-/// Write a standard ZIP archive (used by unit tests; production packing lives in `nashed`).
+/// Write a standard ZIP archive for unit tests.
 #[cfg(test)]
 pub fn write_zip(entries: &[(&str, &[u8], u32)]) -> Result<Vec<u8>, String> {
     if entries.len() > MAX_ENTRIES {
@@ -885,15 +885,15 @@ mod tests {
     fn zip_write_and_read_roundtrip() {
         let bytes = write_zip(&[
             ("plugin.toml", b"name = \"demo\"\nversion = \"1.0.0\"\n", 0o644),
-            ("init.nash", b"fn hi() { echo hello; }\n", 0o755),
-            ("lib/helper.nash", b"helper() { echo ok; }\n", 0o644),
+            ("init.squash", b"fn hi() { echo hello; }\n", 0o755),
+            ("lib/helper.squash", b"helper() { echo ok; }\n", 0o644),
         ])
         .unwrap();
         let arch = ZipArchive::from_bytes(&bytes).unwrap();
         assert_eq!(arch.entries.len(), 3);
         assert_eq!(arch.get("plugin.toml").unwrap().data, b"name = \"demo\"\nversion = \"1.0.0\"\n");
-        assert_eq!(arch.get("init.nash").unwrap().mode, 0o755);
-        assert_eq!(arch.get("lib/helper.nash").unwrap().data, b"helper() { echo ok; }\n");
+        assert_eq!(arch.get("init.squash").unwrap().mode, 0o755);
+        assert_eq!(arch.get("lib/helper.squash").unwrap().data, b"helper() { echo ok; }\n");
     }
 
     #[test]
@@ -903,8 +903,8 @@ mod tests {
         assert!(sanitize_entry_name("/etc/passwd").is_err());
         assert!(sanitize_entry_name("C:/windows/win.ini").is_err());
         assert!(sanitize_entry_name("foo\0bar").is_err());
-        assert_eq!(sanitize_entry_name("./lib/a.nash").unwrap(), ("lib/a.nash".into(), false));
-        assert_eq!(sanitize_entry_name("lib\\a.nash").unwrap(), ("lib/a.nash".into(), false));
+        assert_eq!(sanitize_entry_name("./lib/a.squash").unwrap(), ("lib/a.squash".into(), false));
+        assert_eq!(sanitize_entry_name("lib\\a.squash").unwrap(), ("lib/a.squash".into(), false));
     }
 
     #[test]
@@ -922,12 +922,12 @@ mod tests {
     fn strip_single_root_handles_wrapped_archives() {
         let bytes = write_zip(&[
             ("myplug/plugin.toml", b"name = \"myplug\"\n", 0o644),
-            ("myplug/init.nash", b"echo hi\n", 0o644),
+            ("myplug/init.squash", b"echo hi\n", 0o644),
         ])
         .unwrap();
         let mut arch = ZipArchive::from_bytes(&bytes).unwrap();
         arch.strip_single_root();
         assert!(arch.get("plugin.toml").is_some());
-        assert!(arch.get("init.nash").is_some());
+        assert!(arch.get("init.squash").is_some());
     }
 }

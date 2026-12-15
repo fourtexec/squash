@@ -1,4 +1,4 @@
-//! nash - a modern sh-compatible shell.
+//! squash - a modern sh-compatible shell.
 
 #[macro_use]
 mod sys;
@@ -27,8 +27,8 @@ use shell::{Flow, Shell, R};
 use std::time::Instant;
 
 const USAGE: &str = "\
-usage: nash [options] [script [args...]]
-       nash [options] -c command [name [args...]]
+usage: squash [options] [script [args...]]
+       squash [options] -c command [name [args...]]
 
 options:
   -c command    run command and exit
@@ -36,17 +36,17 @@ options:
   -l, --login   act as a login shell (source ~/.profile)
   -s            read commands from standard input
   -e -u -x -f -C -a -v, -o name    set shell options (see `help')
-  --norc        do not read ~/.nashrc or auto-load plugins
+  --norc        do not read ~/.squashrc or auto-load plugins
   --no-plugins  do not auto-load installed .nap plugins
-  --logo        print the nash terminal logo and exit
+  --logo        print the squash terminal logo and exit
   --version     print version and exit
   --help        print this help
 ";
 
 /// The version of this build: the release it was built for (`0.1.1`, `dev7`;
-/// the release workflow sets NASH_RELEASE), else the version of the crate.
+/// the release workflow sets SQUASH_RELEASE), else the version of the crate.
 pub fn version() -> &'static str {
-    match option_env!("NASH_RELEASE") {
+    match option_env!("SQUASH_RELEASE") {
         Some(v) if !v.is_empty() => v.strip_prefix('v').unwrap_or(v),
         _ => env!("CARGO_PKG_VERSION"),
     }
@@ -178,7 +178,7 @@ fn interactive_loop(sh: &mut Shell) -> R {
         let mut line = match editor::read_line(sh, &mut pcache, &mut rcache) {
             Input::Eof => {
                 if sh.jobs.iter().any(|j| j.stopped()) && !warned_jobs {
-                    err!("\nnash: there are stopped jobs\n");
+                    err!("\nsquash: there are stopped jobs\n");
                     warned_jobs = true;
                     continue;
                 }
@@ -222,7 +222,7 @@ fn interactive_loop(sh: &mut Shell) -> R {
         let cwd = sh.cwd();
         let t0 = Instant::now();
         let ts = sys::now_secs();
-        let r = sh.run_source(&line, "nash");
+        let r = sh.run_source(&line, "squash");
         let dur = t0.elapsed().as_millis() as u64;
         let mut exit = None;
         match r {
@@ -278,7 +278,7 @@ fn setup_interactive(sh: &mut Shell, norc: bool, no_plugins: bool, login: bool, 
         }
         sh.job_control = true;
     }
-    let hist = match sh.get("NASH_HISTFILE") {
+    let hist = match sh.get("SQUASH_HISTFILE") {
         Some(h) => h,
         None => format!("{}/history", sh.data_dir()),
     };
@@ -289,7 +289,7 @@ fn setup_interactive(sh: &mut Shell, norc: bool, no_plugins: bool, login: bool, 
         source_login_profiles(sh);
     }
     if !norc {
-        let rc = format!("{}/.nashrc", home);
+        let rc = format!("{}/.squashrc", home);
         if std::path::Path::new(&rc).is_file() {
             if let Err(Flow::Exit(s)) = sh.source_file(&rc, &[]) {
                 std::process::exit(s);
@@ -301,7 +301,7 @@ fn setup_interactive(sh: &mut Shell, norc: bool, no_plugins: bool, login: bool, 
     }
     // Start where the previous session left off, unless the terminal was
     // deliberately opened somewhere other than the home directory.
-    if restore_dir && sh.get("NASH_RESTORE_DIR").as_deref() != Some("0") && sh.cwd() == home {
+    if restore_dir && sh.get("SQUASH_RESTORE_DIR").as_deref() != Some("0") && sh.cwd() == home {
         let file = format!("{}/last_dir", sh.data_dir());
         if let Ok(d) = std::fs::read_to_string(file) {
             let d = d.trim_end_matches('\n').to_string();
@@ -334,7 +334,7 @@ fn main() {
                 return;
             }
             "--version" => {
-                out!("nash {}\n", version());
+                out!("squash {}\n", version());
                 return;
             }
             "--help" => {
@@ -414,7 +414,7 @@ fn main() {
         } else if login {
             source_login_profiles(&mut sh);
         }
-        let r = sh.run_source(&cmd, "nash");
+        let r = sh.run_source(&cmd, "squash");
         finish(&mut sh, r);
     }
     if let (Some(file), false) = (rest.first(), from_stdin) {
@@ -444,6 +444,6 @@ fn main() {
         source_login_profiles(&mut sh);
     }
     let src = String::from_utf8_lossy(&sys::read_all(0)).into_owned();
-    let r = sh.run_source(&src, "nash");
+    let r = sh.run_source(&src, "squash");
     finish(&mut sh, r);
 }

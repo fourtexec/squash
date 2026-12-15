@@ -8,7 +8,7 @@ o2
 e2
 via3
 l=one
-nash: f1: cannot overwrite existing file
+squash: f1: cannot overwrite existing file
 noclobber
 y
 x|y|z
