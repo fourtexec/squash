@@ -47,6 +47,14 @@ case "$url" in
   https://github.com/fourtexec/squash/releases/download/dev7/"$ASSET")
     if [ "$FAIL" ]; then exit 22; fi
     if [ "$CORRUPT" ]; then echo truncated; else printf '#!/bin/sh\necho squash dev7\n'; fi ;;
+  https://raw.githubusercontent.com/fourtexec/squash-packages/main/manifest.yaml)
+    echo 'remotemainfolder: "packages"' ;;
+  https://raw.githubusercontent.com/fourtexec/squash-packages/main/packages/bookmarks/manifest.yaml)
+    printf "versions:\\n  latest: '%s'\\ninfo:\\n  package: %s # registry name\\n" "${LATEST:-1.0.0}" "${PACKAGE:-bookmarks}" ;;
+  https://raw.githubusercontent.com/fourtexec/squash-packages/main/packages/bookmarks/1.0.0/bookmarks.nap|https://raw.githubusercontent.com/fourtexec/squash-packages/main/packages/bookmarks/2.0.0/bookmarks.nap)
+    echo "$url" > "$HOME/request"
+    if [ "$FAIL" ]; then exit 22; fi
+    /bin/cat examples/plugins/bookmarks.nap ;;
   https://plugins.example/test.nap) /bin/cat examples/plugins/bookmarks.nap ;;
   *) exit 2 ;;
 esac
@@ -168,6 +176,10 @@ fn plugin_sources_and_data_paths() {
         .0
         .join(".local/share/squash/plugins/bookmarks.nap")
         .is_file());
+    assert_eq!(
+        fs::read_to_string(tmp.0.join("request")).unwrap().trim(),
+        "https://raw.githubusercontent.com/fourtexec/squash-packages/main/packages/bookmarks/1.0.0/bookmarks.nap"
+    );
     let dir = tmp.0.join("squash/plugins");
     ok(tmp
         .sq()
@@ -200,4 +212,32 @@ fn plugin_sources_and_data_paths() {
         .unwrap()
         .status
         .success());
+}
+
+#[test]
+fn registry_failures_never_replace_an_installed_plugin() {
+    let tmp = Sandbox::new();
+    tmp.fake_curl();
+    let dest = tmp.0.join("bookmarks.nap");
+    fs::write(&dest, b"previous").unwrap();
+    for (key, value, message) in [
+        ("FAIL", "1", "download failed"),
+        ("PACKAGE", "other", "package name"),
+        ("LATEST", "../escape", "invalid or duplicate latest"),
+        ("LATEST", "2.0.0", "does not match bookmarks 2.0.0"),
+    ] {
+        let out = tmp
+            .sq()
+            .env("SQUASH_PLUGINS_DIR", &tmp.0)
+            .env(key, value)
+            .args(["plugin", "install", "bookmarks", "--force"])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success() && stderr.contains(message),
+            "{stderr}"
+        );
+        assert_eq!(fs::read(&dest).unwrap(), b"previous");
+    }
 }

@@ -1,9 +1,10 @@
 //! Per-user Squash installer. Never source a plugin during installation.
 mod json;
+mod registry;
 mod release;
 mod sha256;
 
-use squash::nap::inspect_nap;
+use squash::nap::{inspect_nap, is_valid_plugin_name};
 use squash::zip::{ZipArchive, MAX_TOTAL_SIZE};
 use std::env;
 use std::fs::{self, File, OpenOptions, Permissions};
@@ -16,12 +17,13 @@ const USAGE: &str = "\
 Usage:
   sq install [stable|dev|TAG] [--prefix DIR]
   sq update  [stable|dev|TAG] [--prefix DIR]
-  sq plugin install <FILE.nap|HTTPS-URL|bookmarks> [--force]
+  sq plugin install <NAME|FILE.nap|HTTPS-URL> [--force]
   sq install FILE.nap
   sq --version
 
 Install or update DIR/bin/squash (default DIR is ~/.local).
 Prefer stable Squash releases, falling back to development builds.
+Named plugins come from github.com/fourtexec/squash-packages.
 Only install trusted plugins. They run in new interactive sessions.";
 
 fn nonempty(key: &str) -> Option<PathBuf> {
@@ -127,9 +129,12 @@ fn publish(path: &Path, bytes: &[u8], mode: u32, replace: bool) -> io::Result<()
 }
 
 fn plugin(source: &str, force: bool) -> Result<(), String> {
-    let (path, bytes) = if source == "bookmarks" {
-        let bytes = include_bytes!("../../../examples/plugins/bookmarks.nap");
-        (Path::new("bookmarks.nap"), bytes.to_vec())
+    let mut expected_version = None;
+    let (path, bytes) = if is_valid_plugin_name(source) && !source.contains('.') {
+        let (version, bytes) = registry::fetch(source)
+            .map_err(|e| format!("cannot fetch {source} from fourtexec/squash-packages: {e}"))?;
+        expected_version = Some(version);
+        (Path::new(source), bytes)
     } else if source.contains("://") {
         let name = source.split(['?', '#']).next().unwrap();
         (Path::new(name), download(source, MAX_TOTAL_SIZE)?)
@@ -145,6 +150,13 @@ fn plugin(source: &str, force: bool) -> Result<(), String> {
         (Path::new(source), bounded_read(file, MAX_TOTAL_SIZE)?)
     };
     let (_, manifest) = inspect_nap(ZipArchive::from_bytes(&bytes)?, path)?;
+    if let Some(version) = expected_version {
+        if manifest.name != source || manifest.version != version {
+            return Err(format!(
+                "downloaded plugin does not match {source} {version}"
+            ));
+        }
+    }
     let dir = plugins_dir()?;
     let dest = dir.join(format!("{}.nap", manifest.name));
     let disabled = dir.join(format!("{}.nap.disabled", manifest.name));

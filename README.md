@@ -187,12 +187,15 @@ optional `min_squash` version. At startup, interactive sessions load trusted
 and `min_nash` names and exposes the old `NASH_PLUGIN_*` metadata aliases
 while loading a plugin.
 
-Install the bundled bookmarks example, or supply a local archive or a direct
-HTTPS URL to a trusted archive.
+Install a plugin by name from [fourtexec/squash-packages](https://github.com/fourtexec/squash-packages).
+`sq` reads the registry’s `main` branch, resolves `versions.latest` in the
+package manifest, and checks the downloaded archive’s name and version.
+If the download fails, the installed copy stays in place. You can also
+supply a local archive or a direct HTTPS URL.
 
 ```sh
 sq plugin install bookmarks
-# Equivalent local example, replacing the previously installed copy
+# To use the local example instead, replace the installed copy
 sq plugin install examples/plugins/bookmarks.nap --force
 ```
 
