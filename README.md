@@ -28,14 +28,41 @@ cargo build --release --locked
 cargo test --locked
 ```
 
-To install the binary for your current user, run `cargo install --path . --locked`
-from this checkout. This does not change your login shell or edit shell startup files.
-Rebuilding and reinstalling from a newer checkout updates the binary.
+## Install and update with `sq`
 
-GitHub Actions builds `squash-<os>-<cpu>` artifacts alongside `SHA256SUMS`.
-Pushes to the main branch generate development prereleases; version tags
-generate stable releases. Build from source if no matching Squash release
-has been published yet.
+Build the standalone manager from this checkout, then let it install Squash.
+Put Cargo’s bin directory and `~/.local/bin` on your `PATH`.
+
+```sh
+cargo install --path . --locked --bin sq
+sq install
+sq plugin install bookmarks
+sq update
+```
+
+`sq install` writes `~/.local/bin/squash` and refuses to overwrite it.
+`sq update` checks the existing file against the selected release and replaces
+it atomically only when needed. To use a different location, pass the same
+prefix to both commands, for example `sq install --prefix "$HOME/tools"` and
+`sq update --prefix "$HOME/tools"` for `~/tools/bin/squash`. Neither command
+changes your login shell, edits startup files, or updates `sq` itself.
+
+By default, `sq` checks GitHub’s latest stable release. If it has no Squash
+binary for this platform (for example, a legacy Nash release), `sq` looks for
+a development build. To choose explicitly, use `sq install stable`,
+`sq install dev`, or a published tag such as `sq install dev53`. The same
+selectors work with `sq update`. Selecting a specific release can downgrade
+an existing installation.
+
+Downloads require `curl` and HTTPS. Before installing Squash, `sq` verifies
+the binary against the SHA-256 digest in GitHub’s release metadata. GitHub
+Actions also packages `sq-<os>-<cpu>`, `squash-<os>-<cpu>`, and `SHA256SUMS`
+for Linux and macOS (x86-64 and arm64) and Android/Termux (arm64). Pushes to
+main produce development prereleases, and version tags produce stable releases.
+
+To build and install **both** programs directly from source instead, use
+`cargo install --path . --locked`. Reinstall from a newer checkout to update
+that Cargo-managed installation. `cargo run` still launches the shell.
 
 ## Migrating from Nash
 
@@ -160,15 +187,27 @@ optional `min_squash` version. At startup, interactive sessions load trusted
 and `min_nash` names and exposes the old `NASH_PLUGIN_*` metadata aliases
 while loading a plugin.
 
-Example (default data path when `SQUASH_DATA_DIR` and `SQUASH_PLUGINS_DIR` are unset):
+Install a plugin by name from [fourtexec/squash-packages](https://github.com/fourtexec/squash-packages).
+`sq` reads the registry’s `main` branch, resolves `versions.latest` in the
+package manifest, and checks the downloaded archive’s name and version.
+If the download fails, the installed copy stays in place. You can also
+supply a local archive or a direct HTTPS URL.
 
 ```sh
-plugins="${XDG_DATA_HOME:-$HOME/.local/share}/squash/plugins"
-mkdir -p "$plugins"
-cp examples/plugins/bookmarks.nap "$plugins/"
-# Start a new interactive squash session to load it.
-# Rename bookmarks.nap to bookmarks.nap.disabled to skip it at next startup.
+sq plugin install bookmarks
+# To use the local example instead, replace the installed copy
+sq plugin install examples/plugins/bookmarks.nap --force
 ```
+
+`sq install ./my-plugin.nap` is shorthand for `sq plugin install ./my-plugin.nap`.
+The installer validates the archive and entry script path using the shell’s
+loader, then saves it as `<plugin-name>.nap` without running its code. It
+honors `SQUASH_PLUGINS_DIR`, `SQUASH_DATA_DIR`, and `XDG_DATA_HOME`.
+The shell checks the minimum version on startup. **Only install plugins you
+trust.** They execute with your user permissions in new interactive sessions.
+
+Rename a plugin to `<plugin-name>.nap.disabled` to disable it. The installer
+will not re-enable a disabled copy, even with `--force`.
 
 See `examples/plugins/bookmarks/` for a complete example plugin with helper
 modules, aliases, tab completion, and a `chpwd_functions` hook.
@@ -229,7 +268,8 @@ The data paths below use `$SQUASH_DATA_DIR` when set, or
 | `expand.rs`, `glob.rs`, `arith.rs` | word expansion, patterns, arithmetic |
 | `exec.rs` | pipelines, redirections, job control, functions |
 | `builtins.rs`, `cond.rs` | builtin commands, `test` and `[[ ]]` |
-| `plugin.rs`, `zip.rs` | runtime `.nap` plugin loader and zero-dependency ZIP/Deflate reader |
+| `bin/sq/` | standalone Squash and plugin installer |
+| `plugin.rs`, `nap.rs`, `zip.rs` | runtime `.nap` plugin loader and zero-dependency ZIP/Deflate reader |
 | `editor.rs`, `highlight.rs`, `prompt.rs`, `history.rs` | the interactive experience |
 
 Made by fourtexec

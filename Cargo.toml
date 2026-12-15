@@ -2,6 +2,7 @@
 name = "squash"
 version = "1.0.1"
 edition = "2021"
+default-run = "squash"
 description = "squash - a modern sh-compatible shell with the best of bash and zsh, plus its own ideas"
 license = "MIT"
 readme = "README.md"
