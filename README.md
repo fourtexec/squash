@@ -45,7 +45,32 @@ sq update
 it atomically only when needed. To use a different location, pass the same
 prefix to both commands, for example `sq install --prefix "$HOME/tools"` and
 `sq update --prefix "$HOME/tools"` for `~/tools/bin/squash`. Neither command
-changes your login shell, edits startup files, or updates `sq` itself.
+edits startup files or updates `sq` itself.
+
+### Make Squash your login shell
+
+Interactive installs ask whether to switch your login shell. Press Enter
+to accept, or answer `n` to keep your current shell. Unattended installs
+and regular updates leave your login shell unchanged.
+
+```sh
+sq chsh                       # Switch an existing installation
+sq chsh --prefix "$HOME/tools" # Use a custom installation prefix
+sq install --chsh             # Install and switch without the sq prompt
+sq install --no-chsh          # Install without switching
+sq update --chsh              # Update and switch, even if already up to date
+```
+
+Run `sq` as your own user. It checks that Squash starts, then runs
+`chsh -s` with its absolute path. On Linux and macOS, if the path is
+missing from the system-wide `/etc/shells` list, `sq` first uses `sudo` to append
+it. On Termux it calls `chsh` directly. You may be prompted for a password.
+If setup fails, the binary stays installed. Fix the reported issue and
+retry `sq chsh` with the same prefix.
+
+Log out and back in for the change to take effect. Keep the executable at
+that path until you switch back to your previous shell with `chsh -s` and
+its absolute path.
 
 By default, `sq` checks GitHub’s latest stable release. If it has no Squash
 binary for this platform (for example, a legacy Nash release), `sq` looks for

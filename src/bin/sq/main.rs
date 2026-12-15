@@ -1,5 +1,6 @@
 //! Per-user Squash installer. Never source a plugin during installation.
 mod json;
+mod login;
 mod registry;
 mod release;
 mod sha256;
@@ -15,13 +16,17 @@ use std::process::{Command, ExitCode, Stdio};
 
 const USAGE: &str = "\
 Usage:
-  sq install [stable|dev|TAG] [--prefix DIR]
-  sq update  [stable|dev|TAG] [--prefix DIR]
+  sq install [stable|dev|TAG] [--prefix DIR] [--chsh|--no-chsh]
+  sq update  [stable|dev|TAG] [--prefix DIR] [--chsh]
+  sq chsh [--prefix DIR]
   sq plugin install <NAME|FILE.nap|HTTPS-URL> [--force]
   sq install FILE.nap
   sq --version
 
 Install or update DIR/bin/squash (default DIR is ~/.local).
+Interactive installs offer to make Squash your login shell.
+Use --chsh to switch without the sq prompt, or --no-chsh to skip.
+Run sq chsh to switch an existing installation.
 Prefer stable Squash releases, falling back to development builds.
 Named plugins come from github.com/fourtexec/squash-packages.
 Only install trusted plugins. They run in new interactive sessions.";
@@ -201,6 +206,7 @@ fn run() -> Result<(), String> {
     let words: Vec<_> = args.iter().map(String::as_str).collect();
     let mut prefix = None;
     let mut target = None;
+    let mut change_shell = None;
     match words.as_slice() {
         [] | ["help" | "-h" | "--help"] => println!("{USAGE}"),
         ["-V" | "--version"] => println!("sq {}", squash::version()),
@@ -213,7 +219,8 @@ fn run() -> Result<(), String> {
         {
             return plugin(src, true)
         }
-        [action @ ("install" | "update"), rest @ ..] => {
+        [action @ ("install" | "update" | "chsh"), rest @ ..] => {
+            let action = *action;
             let mut it = rest.iter().copied();
             while let Some(arg) = it.next() {
                 match arg {
@@ -224,7 +231,15 @@ fn run() -> Result<(), String> {
                             .ok_or("--prefix requires a directory")?;
                         prefix = Some(PathBuf::from(dir));
                     }
-                    s if !s.starts_with('-') && target.is_none() => target = Some(s),
+                    "--chsh" if action != "chsh" && change_shell.is_none() => {
+                        change_shell = Some(true)
+                    }
+                    "--no-chsh" if action == "install" && change_shell.is_none() => {
+                        change_shell = Some(false)
+                    }
+                    s if action != "chsh" && !s.starts_with('-') && target.is_none() => {
+                        target = Some(s)
+                    }
                     _ => return Err(format!("unexpected argument {arg:?}\n{USAGE}")),
                 }
             }
@@ -232,7 +247,20 @@ fn run() -> Result<(), String> {
                 Some(dir) => dir,
                 None => home()?.join(".local"),
             };
-            return release::install(&prefix.join("bin/squash"), *action == "update", target);
+            let dest = prefix.join("bin/squash");
+            if action == "chsh" {
+                return login::change(&dest);
+            }
+            release::install(&dest, action == "update", target)?;
+            let switch = match change_shell {
+                Some(choice) => choice,
+                None => action == "install" && login::offer(&dest)?,
+            };
+            if switch {
+                login::change(&dest).map_err(|e| format!(
+                    "Squash is installed, but login shell setup failed: {e}. Retry with sq chsh using the same prefix"
+                ))?;
+            }
         }
         _ => return Err(USAGE.into()),
     }

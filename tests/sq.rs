@@ -10,9 +10,13 @@ struct Sandbox(PathBuf);
 
 impl Sandbox {
     fn new() -> Self {
+        Self::named("sq test")
+    }
+
+    fn named(label: &str) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path = env::temp_dir().join(format!("sq test {}-{id}", std::process::id()));
+        let path = env::temp_dir().join(format!("{label}-{}-{id}", std::process::id()));
         fs::create_dir(&path).unwrap();
         Self(path)
     }
@@ -240,4 +244,107 @@ fn registry_failures_never_replace_an_installed_plugin() {
         );
         assert_eq!(fs::read(&dest).unwrap(), b"previous");
     }
+}
+
+fn login_sandbox() -> Sandbox {
+    let tmp = Sandbox::named("sq-login");
+    tmp.fake_curl();
+    // PATH contains only these stand-ins. No account or system files are touched.
+    for (name, script) in [
+        (
+            "sudo",
+            r#"#!/bin/sh
+[ "$*" = "-- /usr/bin/tee -a /etc/shells" ] || exit 2
+[ -z "$DENY" ] || exit 1
+/bin/cat > "$HOME/registered"
+"#,
+        ),
+        (
+            "chsh",
+            r#"#!/bin/sh
+[ "$#" -eq 2 ] && [ "$1" = "-s" ] || exit 2
+printf '%s' "$2" > "$HOME/changed"
+[ -z "$REJECT" ]
+"#,
+        ),
+    ] {
+        let path = tmp.0.join(name);
+        fs::write(&path, script).unwrap();
+        fs::set_permissions(&path, Permissions::from_mode(0o700)).unwrap();
+    }
+    tmp
+}
+
+#[test]
+fn switch_on_install_and_existing_prefix() {
+    let tmp = login_sandbox();
+    let prefix = tmp.0.join("tools");
+    ok(tmp
+        .sq()
+        .args(["install", "--chsh", "--prefix"])
+        .arg(&prefix));
+    let dest = prefix.join("bin/squash").canonicalize().unwrap();
+    let changed = tmp.0.join("changed");
+    assert_eq!(
+        fs::read_to_string(&changed).unwrap(),
+        dest.to_str().unwrap()
+    );
+    if !cfg!(target_os = "android") {
+        assert_eq!(
+            fs::read_to_string(tmp.0.join("registered")).unwrap().trim(),
+            dest.to_str().unwrap()
+        );
+    }
+    fs::remove_file(&changed).unwrap();
+    ok(tmp.sq().args(["update", "--prefix"]).arg(&prefix));
+    assert!(!changed.exists());
+    ok(tmp.sq().args(["chsh", "--prefix"]).arg(&prefix));
+    assert!(changed.exists());
+}
+
+#[test]
+fn skip_switch_and_recover_after_failure() {
+    let tmp = login_sandbox();
+    let shell = tmp.0.join(".local/bin/squash");
+    let changed = tmp.0.join("changed");
+    assert!(!tmp
+        .sq()
+        .args(["install", "--chsh", "--no-chsh"])
+        .output()
+        .unwrap()
+        .status
+        .success());
+    assert!(!shell.exists());
+    ok(tmp.sq().args(["install", "--no-chsh"]));
+    assert!(!changed.exists());
+    if !cfg!(target_os = "android") {
+        let denied = tmp.sq().arg("chsh").env("DENY", "1").output().unwrap();
+        assert!(!denied.status.success());
+        assert!(!changed.exists());
+    }
+    let rejected = tmp
+        .sq()
+        .args(["update", "--chsh"])
+        .env("REJECT", "1")
+        .output()
+        .unwrap();
+    assert!(!rejected.status.success());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("sq chsh"));
+    assert_eq!(
+        ok(Command::new(&shell).arg("--version")).stdout,
+        b"squash dev7\n"
+    );
+    ok(tmp.sq().arg("chsh"));
+}
+
+#[test]
+fn unattended_install_and_invalid_shell_do_not_change_accounts() {
+    let tmp = login_sandbox();
+    ok(tmp.sq().arg("install"));
+    assert!(!tmp.0.join("changed").exists());
+    let shell = tmp.0.join(".local/bin/squash");
+    fs::write(&shell, b"#!/bin/sh\necho other\n").unwrap();
+    assert!(!tmp.sq().arg("chsh").output().unwrap().status.success());
+    assert!(!tmp.0.join("registered").exists());
+    assert!(!tmp.0.join("changed").exists());
 }
